@@ -1,0 +1,18 @@
+cluster
+regional
+zonal
+area business
+area sales
+area manager
+branch head
+branch manager
+sales head
+business head
+agency development
+distribution
+channel
+partnership
+territory
+circle head
+state head
+zone

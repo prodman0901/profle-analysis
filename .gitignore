@@ -1,0 +1,6 @@
+out/
+*.csv
+.env
+__pycache__/
+*.pdf
+profile.md

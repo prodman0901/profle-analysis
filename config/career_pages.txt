@@ -1,0 +1,3 @@
+# Plain careers URLs, best effort (JS-heavy pages return nothing).
+https://careers.maxlifeinsurance.com/
+https://www.adityabirlacapital.com/careers

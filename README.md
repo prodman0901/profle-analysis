@@ -1,0 +1,11 @@
+# jobhunt
+
+Finds senior field-leadership roles in India from free sources, scores them, checks whether each posting is still open, and writes them to a Google Sheet (or a local CSV when no credentials are set).
+
+Sources (free): jobspy (LinkedIn, Indeed, Naukri), Greenhouse/Lever/Ashby boards, plain careers pages, Adzuna and Jooble (optional keys), RSS feeds (optional).
+
+Secrets (all optional except the sheet pair): `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_KEY`, `RSS_FEED_URLS`.
+
+This repo is public: it holds code and role filters only. Logs print counts, never names or contacts. No sending or auto-apply is included.
+
+Run locally: `pip install -r requirements.txt && python -m jobhunt.main find`. Tests: `pytest`.

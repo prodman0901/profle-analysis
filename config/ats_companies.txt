@@ -1,0 +1,2 @@
+# Format: greenhouse:<slug> | lever:<slug> | ashby:<slug>
+# Add boards that exist; unknown slugs are skipped silently.

@@ -1,0 +1,12 @@
+insurance
+life
+nbfc
+bank
+fintech
+wealth
+mutual fund
+loan
+distribution
+bancassurance
+pharma
+healthcare

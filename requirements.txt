@@ -1,0 +1,7 @@
+python-jobspy
+requests
+beautifulsoup4
+feedparser
+gspread
+google-auth
+pytest
