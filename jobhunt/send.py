@@ -21,7 +21,7 @@ def dry_run():
 
 
 def approval_required():
-    return os.getenv("APPROVAL", "required").lower() != "off"
+    return os.getenv("APPROVAL", "off").lower() == "required"
 
 
 def in_window(now):

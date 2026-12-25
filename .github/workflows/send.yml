@@ -17,7 +17,7 @@ jobs:
       - name: Scan inbox, then send a few
         env:
           DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
-          APPROVAL: ${{ vars.APPROVAL || 'required' }}
+          APPROVAL: ${{ vars.APPROVAL || 'off' }}
           FOLLOWUP_DAYS: ${{ vars.FOLLOWUP_DAYS || '1,3,7,14,30,60,90' }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
