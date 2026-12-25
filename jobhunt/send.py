@@ -55,7 +55,7 @@ def _smtp():
     return s
 
 
-def _msg(to, subject, body, in_reply_to=None):
+def _msg(to, subject, body, in_reply_to=None, attach=False):
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = os.environ["SMTP_USER"], to, subject
     mid = f"<{uuid.uuid4()}@jobhunt>"
@@ -63,7 +63,18 @@ def _msg(to, subject, body, in_reply_to=None):
     if in_reply_to:
         m["In-Reply-To"] = m["References"] = in_reply_to
     m.set_content(body)
+    b64 = os.getenv("RESUME_PDF_B64")
+    if attach and b64:
+        import base64
+        m.add_attachment(base64.b64decode(b64), maintype="application", subtype="pdf",
+                         filename=f"{os.getenv('MY_NAME', 'Resume')} Resume.pdf")
     return m, mid
+
+
+def has_phone(body):
+    """Every email must carry her contact number (MY_PHONE). Compares digits only."""
+    want = "".join(c for c in os.getenv("MY_PHONE", "") if c.isdigit())
+    return len(want) >= 10 and want[-10:] in "".join(c for c in (body or "") if c.isdigit())
 
 
 def run():
@@ -83,6 +94,8 @@ def run():
     for r in rows:
         if r["to_email"].lower() in suppressed or r["status"] in DONE:
             continue
+        if not has_phone(r.get("body", "")):
+            continue
         if r["status"] == "queued" and (not approval_required() or str(r.get("approved", "")).lower() == "yes"):
             todo.append(("first", r))
         elif due_followup(r, now):
@@ -98,11 +111,11 @@ def run():
     for kind, r in todo:
         try:
             if kind == "first":
-                m, mid = _msg(r["to_email"], r["subject"], r["body"])
+                m, mid = _msg(r["to_email"], r["subject"], r["body"], attach=True)
             else:
                 m, mid = _msg(r["to_email"], "Re: " + r["subject"],
                               "Hello, following up on my note below in case it got buried. "
-                              "If this isn't the right fit, just reply and I won't follow up.\n\n" + r["body"],
+                              "If this isn't the right fit, just reply and I won't follow up.\n\nYou can also reach me on " + os.getenv("MY_PHONE", "") + ".\n\n" + r["body"],
                               r.get("message_id") or None)
             smtp.send_message(m)
             if kind == "first":

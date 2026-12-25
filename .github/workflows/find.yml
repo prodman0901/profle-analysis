@@ -27,6 +27,7 @@ jobs:
           APIFY_POST_QUERIES: ${{ vars.APIFY_POST_QUERIES || '8' }}
           APIFY_MAX_POSTS: ${{ vars.APIFY_MAX_POSTS || '20' }}
           APIFY_DAILY_USD: ${{ vars.APIFY_DAILY_USD || '1.00' }}
+          RESUME_PDF_B64: ${{ secrets.RESUME_PDF_B64 }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           ALERT_IMAP_USER: ${{ secrets.ALERT_IMAP_USER }}

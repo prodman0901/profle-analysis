@@ -37,10 +37,11 @@ def find():
             v = {"verified_status": "not checked", "experience": "", "posted_text": "", "contact": ""}
         if v["verified_status"] == "closed":
             continue
-        rows.append({"found_at_utc": now, "source": j["source"], "role": j["title"], "company": j["company"],
+        rows.append({"found_at_utc": now, "source": j["source"], "role": j["title"], "company": j["company"], "author": j.get("author", ""),
                      "location": j["location"], "experience": v["experience"], "fit_score": j["fit_score"],
                      "verified_status": v["verified_status"], "posted_text": v["posted_text"], "contact": v["contact"],
-                     "apply_url": j["url"], "status": "To do: review"})
+                     "apply_url": j["url"], "status": "To do: review",
+                     "post_text": (j.get("description") or "")[:1500] if j["source"] in roles.POST_SOURCES else ""})
     added, where = store.write(rows)
     n_links = links.run()
     n_drafts = draft.queue(rows)

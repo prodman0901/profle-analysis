@@ -256,10 +256,11 @@ def apify_posts():
             link = p.get("linkedinUrl") or p.get("url") or ""
             if not (text and link):
                 continue
-            j = _job("apify-post", text.strip().split("\n")[0][:140], (p.get("author") or {}).get("name", ""),
+            j = _job("apify-post", text.strip().split("\n")[0][:140], "",
                      "", link, text, p.get("postedAt") if not isinstance(p.get("postedAt"), dict) else p["postedAt"].get("date"))
             mails = {e.lower() for e in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text)}
             j["contact"] = ";".join(sorted(mails)[:3])
+            j["author"] = (p.get("author") or {}).get("name", "")
             out.append(j)
     return out
 

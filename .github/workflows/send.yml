@@ -21,6 +21,11 @@ jobs:
           FOLLOWUP_DAYS: ${{ vars.FOLLOWUP_DAYS || '1,3,7,14,30,60,90' }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          RESUME_PDF_B64: ${{ secrets.RESUME_PDF_B64 }}
+          MY_NAME: ${{ secrets.MY_NAME }}
+          MY_PHONE: ${{ secrets.MY_PHONE }}
+          MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}
+          PROFILE_MD: ${{ secrets.PROFILE_MD }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
         run: python -m jobhunt.main send

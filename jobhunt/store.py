@@ -4,8 +4,8 @@ import json
 import os
 from pathlib import Path
 
-ROLES_COLS = ["found_at_utc", "source", "role", "company", "location", "experience", "fit_score",
-              "verified_status", "posted_text", "contact", "apply_url", "status"]
+ROLES_COLS = ["found_at_utc", "source", "role", "company", "author", "location", "experience", "fit_score",
+              "verified_status", "posted_text", "contact", "apply_url", "status", "post_text"]
 LINKS_COLS = ["url", "added_at", "check_status"]
 SENT_COLS = ["queued_at", "apply_url", "role", "company", "to_email", "subject", "body", "approved", "status",
              "sent_at", "followups_sent", "last_followup_at", "message_id"]

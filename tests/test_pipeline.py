@@ -26,9 +26,28 @@ def test_profile_pick_and_numbers():
 
 def test_draft_guard(monkeypatch):
     monkeypatch.setenv("MY_NAME", "A B")
-    d = draft.build({"role": "Cluster Head", "company": "X"}, PROF)
+    monkeypatch.setenv("MY_PHONE", "+91 98765 43210")
+    d = draft.build({"role": "Cluster Head", "company": "X"}, PROF, "Priya", "Hiring Cluster Head insurance Nagpur, build agency team")
     assert d and "500+" in d["body"] and "won't follow up" in d["body"]
+    assert "+91 98765 43210" in d["body"] and d["body"].startswith("Hi Priya,")
+    assert d["subject"] == "Application: Cluster Head | A B"
     assert draft.build({"role": "Cluster Head"}, "no sections here") is None
+    monkeypatch.delenv("MY_PHONE")
+    assert draft.build({"role": "Cluster Head", "company": "X"}, PROF) is None   # no phone, no email
+
+
+def test_send_requires_phone(monkeypatch):
+    monkeypatch.setenv("MY_PHONE", "+91 98765 43210")
+    assert send.has_phone("call 098765-43210 today")
+    assert not send.has_phone("no number here")
+    monkeypatch.delenv("MY_PHONE")
+    assert not send.has_phone("98765 43210")
+
+
+def test_role_and_name_helpers():
+    assert draft.guess_role("We're hiring!", "Looking for a Regional Sales Manager for Nagpur") == "Regional Sales Manager"
+    assert draft.first_name("Priyanka Poojari (HR)") == "Priyanka"
+    assert draft.first_name("") == ""
 
 
 def test_inbox_classify():
