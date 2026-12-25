@@ -21,4 +21,12 @@ jobs:
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           JOOBLE_KEY: ${{ secrets.JOOBLE_KEY }}
           RSS_FEED_URLS: ${{ secrets.RSS_FEED_URLS }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+          ALERT_IMAP_USER: ${{ secrets.ALERT_IMAP_USER }}
+          ALERT_IMAP_PASSWORD: ${{ secrets.ALERT_IMAP_PASSWORD }}
+          PROFILE_MD: ${{ secrets.PROFILE_MD }}
+          MY_NAME: ${{ secrets.MY_NAME }}
+          MY_PHONE: ${{ secrets.MY_PHONE }}
+          MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}
         run: python -m jobhunt.main find

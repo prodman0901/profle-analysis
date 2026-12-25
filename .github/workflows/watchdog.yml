@@ -1,0 +1,24 @@
+name: watchdog
+on:
+  schedule:
+    - cron: "20 * * * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restart find-roles if no success in 8 hours
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          last=$(gh run list --workflow find.yml --status success --limit 1 --json createdAt -q '.[0].createdAt')
+          now=$(date -u +%s)
+          if [ -z "$last" ] || [ $(( now - $(date -u -d "$last" +%s) )) -gt 28800 ]; then
+            gh workflow run find.yml && echo "restarted find-roles"
+          else
+            echo "find-roles is on schedule"
+          fi

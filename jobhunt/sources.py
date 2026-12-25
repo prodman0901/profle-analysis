@@ -138,3 +138,39 @@ def career_pages():
 
 
 ALL = [jobspy_search, ats_boards, adzuna, jooble, rss, career_pages]
+
+
+def email_alerts():
+    """Read job-alert emails (LinkedIn, Naukri, Indeed, foundit, iimjobs) and return their links as leads."""
+    import imaplib, email, datetime
+    user = os.getenv("ALERT_IMAP_USER") or os.getenv("SMTP_USER")
+    pw = os.getenv("ALERT_IMAP_PASSWORD") or os.getenv("SMTP_APP_PASSWORD")
+    out = []
+    if not (user and pw):
+        return out
+    senders = ["linkedin.com", "naukri.com", "indeed.com", "foundit.in", "iimjobs.com", "shine.com"]
+    try:
+        imap = imaplib.IMAP4_SSL("imap.gmail.com")
+        imap.login(user, pw)
+        imap.select("INBOX")
+        since = (datetime.date.today() - datetime.timedelta(days=3)).strftime("%d-%b-%Y")
+        _, ids = imap.search(None, f'(SINCE "{since}")')
+        for i in ids[0].split():
+            _, data = imap.fetch(i, "(RFC822)")
+            msg = email.message_from_bytes(data[0][1])
+            if not any(s in (msg.get("From") or "").lower() for s in senders):
+                continue
+            body = ""
+            for part in msg.walk():
+                if part.get_content_type() in ("text/plain", "text/html"):
+                    body += (part.get_payload(decode=True) or b"").decode(errors="ignore")
+            for url in set(re.findall(r"https?://[^\s\"'<>]+", body)):
+                if any(k in url.lower() for k in ["/jobs/view", "job-listings", "/job/", "jobdetail", "viewjob", "/j/"]):
+                    out.append(_job("alert-email", msg.get("Subject", ""), "", "", url))
+        imap.logout()
+    except Exception:
+        return out
+    return out
+
+
+ALL.append(email_alerts)

@@ -1,0 +1,119 @@
+"""Paced sending with follow-ups. Safe by default: DRY_RUN=true and approval required."""
+import datetime
+import os
+import smtplib
+import random
+import time
+import uuid
+from email.message import EmailMessage
+from . import store
+
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+FOLLOWUP_DAYS = [int(x) for x in os.getenv("FOLLOWUP_DAYS", "1,3,7,14,30,60,90").split(",") if x.strip()]
+HOURLY_MAX = int(os.getenv("HOURLY_MAX", "8"))
+DAILY_MAX = int(os.getenv("DAILY_MAX_TOTAL", "40"))
+WINDOW = os.getenv("SEND_WINDOW_IST", "8-21")
+DONE = {"bounced", "replied", "opted_out", "failed"}
+
+
+def dry_run():
+    return os.getenv("DRY_RUN", "true").lower() != "false"
+
+
+def approval_required():
+    return os.getenv("APPROVAL", "required").lower() != "off"
+
+
+def in_window(now):
+    lo, hi = [int(x) for x in WINDOW.split("-")]
+    return now.weekday() < 5 and lo <= now.hour < hi
+
+
+def ramp_cap(first_sent, now):
+    """Warm-up: 30 on day 1, +10 each day, up to DAILY_MAX."""
+    if not first_sent:
+        return min(30, DAILY_MAX)
+    days = max(0, (now.date() - first_sent.date()).days)
+    return min(30 + 10 * days, DAILY_MAX)
+
+
+def due_followup(row, now):
+    n = int(row.get("followups_sent") or 0)
+    if row["status"] != "sent" or n >= len(FOLLOWUP_DAYS) or not row.get("sent_at"):
+        return False
+    sent = datetime.datetime.strptime(row["sent_at"], "%Y-%m-%d %H:%M").replace(tzinfo=datetime.timezone.utc)
+    return (now - sent).days >= FOLLOWUP_DAYS[n]
+
+
+def _stamp(now):
+    return now.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+
+
+def _smtp():
+    s = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30)
+    s.login(os.environ["SMTP_USER"], os.environ["SMTP_APP_PASSWORD"])
+    return s
+
+
+def _msg(to, subject, body, in_reply_to=None):
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = os.environ["SMTP_USER"], to, subject
+    mid = f"<{uuid.uuid4()}@jobhunt>"
+    m["Message-ID"] = mid
+    if in_reply_to:
+        m["In-Reply-To"] = m["References"] = in_reply_to
+    m.set_content(body)
+    return m, mid
+
+
+def run():
+    now = datetime.datetime.now(IST)
+    rows = store.SENT.rows()
+    suppressed = {r["email"].lower() for r in store.SUPPRESS.rows()}
+    if not in_window(now):
+        print("outside send window")
+        return
+    sent_rows = [r for r in rows if r.get("sent_at")]
+    stamps = [datetime.datetime.strptime(r["sent_at"], "%Y-%m-%d %H:%M").replace(tzinfo=datetime.timezone.utc) for r in sent_rows]
+    last_hour = sum(1 for t in stamps if (now - t).total_seconds() < 3600)
+    last_day = sum(1 for t in stamps if (now - t).total_seconds() < 86400)
+    cap = min(ramp_cap(min(stamps) if stamps else None, now), DAILY_MAX)
+    budget = min(HOURLY_MAX - last_hour, cap - last_day)
+    todo = []
+    for r in rows:
+        if r["to_email"].lower() in suppressed or r["status"] in DONE:
+            continue
+        if r["status"] == "queued" and (not approval_required() or str(r.get("approved", "")).lower() == "yes"):
+            todo.append(("first", r))
+        elif due_followup(r, now):
+            todo.append(("follow", r))
+    todo = todo[:max(budget, 0)]
+    if dry_run():
+        print(f"DRY_RUN: would send {len(todo)} (budget {budget})")
+        return
+    if not todo:
+        print("nothing to send")
+        return
+    smtp, n = _smtp(), 0
+    for kind, r in todo:
+        try:
+            if kind == "first":
+                m, mid = _msg(r["to_email"], r["subject"], r["body"])
+            else:
+                m, mid = _msg(r["to_email"], "Re: " + r["subject"],
+                              "Hello, following up on my note below in case it got buried. "
+                              "If this isn't the right fit, just reply and I won't follow up.\n\n" + r["body"],
+                              r.get("message_id") or None)
+            smtp.send_message(m)
+            if kind == "first":
+                r.update(status="sent", sent_at=_stamp(now), message_id=mid)
+            else:
+                r["followups_sent"] = str(int(r.get("followups_sent") or 0) + 1)
+                r["last_followup_at"] = _stamp(now)
+            n += 1
+        except Exception:
+            r["status"] = "failed"
+        time.sleep(random.uniform(30, 120))
+    smtp.quit()
+    store.SENT.save_all(rows)
+    print(f"sent={n}")

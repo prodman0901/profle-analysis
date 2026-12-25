@@ -1,0 +1,56 @@
+import datetime
+import os
+from jobhunt import inbox, profile, send, draft
+
+PROF = """# x
+## KOTAK - Assistant Branch Manager
+Relevant for: branch, agency, recruitment, team, regional
+- 2x MDRT achiever.
+- Recruited and mentored 500+ financial consultants.
+## HDFC - Relationship Manager
+Relevant for: individual sales, cross-sell
+- Managed insurance sales over an 8-year tenure.
+## DO NOT CLAIM
+- premium
+"""
+
+
+def test_profile_pick_and_numbers():
+    sec = profile.sections(PROF)
+    assert [s["title"] for s in sec][0].startswith("KOTAK") and len(sec) == 2
+    b = profile.pick(PROF, "Cluster Head agency recruitment team")
+    assert any("500+" in x for x in b)
+    assert profile.numbers_ok("2x MDRT and 500+ FCs", PROF)
+    assert not profile.numbers_ok("grew premium 300 percent", PROF)
+
+
+def test_draft_guard(monkeypatch):
+    monkeypatch.setenv("MY_NAME", "A B")
+    d = draft.build({"role": "Cluster Head", "company": "X"}, PROF)
+    assert d and "500+" in d["body"] and "won't follow up" in d["body"]
+    assert draft.build({"role": "Cluster Head"}, "no sections here") is None
+
+
+def test_inbox_classify():
+    known = {"hr@x.com"}
+    assert inbox.classify("Mail Delivery <mailer-daemon@g.com>", "Undeliverable", "failed: hr@x.com", known) == ("hr@x.com", "bounced")
+    assert inbox.classify("HR <hr@x.com>", "Re: role", "please remove me from list", known) == ("hr@x.com", "opted_out")
+    assert inbox.classify("HR <hr@x.com>", "Re: role", "Let's talk Tuesday", known) == ("hr@x.com", "replied")
+    assert inbox.classify("HR <hr@x.com>", "Automatic reply", "away", known) is None
+    assert inbox.classify("other <o@y.com>", "hi", "hi", known) is None
+
+
+def test_send_rules():
+    ist = send.IST
+    mon = datetime.datetime(2026, 12, 28, 10, 0, tzinfo=ist)
+    sat = datetime.datetime(2026, 12, 26, 10, 0, tzinfo=ist)
+    night = datetime.datetime(2026, 12, 28, 23, 0, tzinfo=ist)
+    assert send.in_window(mon) and not send.in_window(sat) and not send.in_window(night)
+    assert send.ramp_cap(None, mon) == 30
+    assert send.ramp_cap(mon - datetime.timedelta(days=2), mon) == min(50, send.DAILY_MAX)
+    sent = (mon - datetime.timedelta(days=2)).astimezone(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+    row = {"status": "sent", "sent_at": sent, "followups_sent": "0"}
+    assert send.due_followup(row, mon)
+    row["followups_sent"] = "1"
+    assert not send.due_followup(row, mon)
+    assert send.dry_run() and send.approval_required()

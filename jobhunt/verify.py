@@ -7,6 +7,8 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; jobhunt/1.0)"}
 CLOSED = ["no longer accepting", "position has been filled", "job is closed", "this job has expired",
           "job expired", "no longer available", "vacancy is closed", "applications are closed",
           "this position is closed", "job not found"]
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+BAD_EMAIL = ("noreply", "no-reply", "example.", ".png", ".jpg", ".gif", "sentry", "wixpress")
 DATE = re.compile(r"(?:posted|date posted|published)[^0-9A-Za-z]{0,5}([A-Za-z0-9 ,/\-]{6,24})", re.I)
 
 
@@ -25,7 +27,7 @@ def classify(status_code, text):
 
 
 def check(url, timeout=20):
-    res = {"verified_status": "unknown", "experience": "", "posted_text": ""}
+    res = {"verified_status": "unknown", "experience": "", "posted_text": "", "contact": ""}
     if not url:
         return res
     try:
@@ -37,6 +39,7 @@ def check(url, timeout=20):
     lo, hi = parse_experience(r.text[:20000])
     if lo is not None:
         res["experience"] = f"{lo}-{hi}" if hi else f"{lo}+"
+    res["contact"] = ";".join(sorted({e.lower() for e in EMAIL.findall(r.text[:40000]) if not any(b in e.lower() for b in BAD_EMAIL)})[:3])
     m = DATE.search(r.text[:20000])
     if m:
         res["posted_text"] = m.group(1).strip()

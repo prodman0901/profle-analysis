@@ -1,46 +1,90 @@
-"""Write to Google Sheet if credentials exist, else to a local CSV (out/, git-ignored)."""
+"""Tabs in a Google Sheet when credentials exist, else CSV files in out/ (git-ignored)."""
 import csv
 import json
 import os
 from pathlib import Path
 
-COLUMNS = ["found_at_utc", "source", "role", "company", "location", "experience", "fit_score",
-           "verified_status", "posted_text", "apply_url", "status"]
+ROLES_COLS = ["found_at_utc", "source", "role", "company", "location", "experience", "fit_score",
+              "verified_status", "posted_text", "contact", "apply_url", "status"]
+LINKS_COLS = ["url", "added_at", "check_status"]
+SENT_COLS = ["queued_at", "apply_url", "role", "company", "to_email", "subject", "body", "approved", "status",
+             "sent_at", "followups_sent", "last_followup_at", "message_id"]
+SUPPRESS_COLS = ["email", "reason", "added_at"]
+RUNLOG_COLS = ["run_at_utc", "kind", "details"]
+
+_sheet = None
 
 
-def _existing_urls_csv(path):
-    if not path.exists():
-        return set()
-    with path.open() as f:
-        return {r["apply_url"] for r in csv.DictReader(f)}
+def _spreadsheet():
+    global _sheet
+    if _sheet is not None:
+        return _sheet or None
+    sid, sa = os.getenv("GOOGLE_SHEET_ID"), os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+    if not (sid and sa):
+        _sheet = False
+        return None
+    import gspread
+    from google.oauth2.service_account import Credentials
+    creds = Credentials.from_service_account_info(json.loads(sa), scopes=["https://www.googleapis.com/auth/spreadsheets"])
+    _sheet = gspread.authorize(creds).open_by_key(sid)
+    return _sheet
+
+
+class Tab:
+    def __init__(self, name, columns):
+        self.name, self.columns = name, columns
+
+    # -- reading
+    def rows(self):
+        sh = _spreadsheet()
+        if sh:
+            try:
+                ws = sh.worksheet(self.name)
+            except Exception:
+                return []
+            return ws.get_all_records(expected_headers=[])
+        p = Path("out") / f"{self.name}.csv"
+        if not p.exists():
+            return []
+        with p.open() as f:
+            return list(csv.DictReader(f))
+
+    # -- writing
+    def save_all(self, rows):
+        sh = _spreadsheet()
+        data = [self.columns] + [[r.get(c, "") for c in self.columns] for r in rows]
+        if sh:
+            try:
+                ws = sh.worksheet(self.name)
+            except Exception:
+                ws = sh.add_worksheet(self.name, rows=max(2000, len(data) + 100), cols=len(self.columns))
+            ws.clear()
+            ws.update(values=data, range_name="A1", value_input_option="RAW")
+            return
+        p = Path("out") / f"{self.name}.csv"
+        p.parent.mkdir(exist_ok=True)
+        with p.open("w", newline="") as f:
+            csv.writer(f).writerows(data)
+
+    def append(self, new_rows, key=None):
+        """Append rows, skipping any whose `key` value already exists. Returns count added."""
+        cur = self.rows()
+        if key:
+            seen = {str(r.get(key, "")) for r in cur}
+            new_rows = [r for r in new_rows if str(r.get(key, "")) not in seen]
+        if not new_rows:
+            return 0
+        self.save_all(cur + new_rows)
+        return len(new_rows)
+
+
+ROLES = Tab("roles", ROLES_COLS)
+LINKS = Tab("links", LINKS_COLS)
+SENT = Tab("sent_log", SENT_COLS)
+SUPPRESS = Tab("suppression", SUPPRESS_COLS)
+RUNLOG = Tab("run_log", RUNLOG_COLS)
 
 
 def write(rows):
-    sid, sa = os.getenv("GOOGLE_SHEET_ID"), os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
-    if sid and sa:
-        import gspread
-        from google.oauth2.service_account import Credentials
-        creds = Credentials.from_service_account_info(
-            json.loads(sa), scopes=["https://www.googleapis.com/auth/spreadsheets"])
-        sh = gspread.authorize(creds).open_by_key(sid)
-        try:
-            ws = sh.worksheet("roles")
-        except Exception:
-            ws = sh.add_worksheet("roles", rows=2000, cols=len(COLUMNS))
-            ws.append_row(COLUMNS)
-        seen = set(ws.col_values(COLUMNS.index("apply_url") + 1))
-        new = [[r.get(c, "") for c in COLUMNS] for r in rows if r["apply_url"] not in seen]
-        if new:
-            ws.append_rows(new, value_input_option="RAW")
-        return len(new), "sheet"
-    path = Path("out/roles.csv")
-    path.parent.mkdir(exist_ok=True)
-    seen = _existing_urls_csv(path)
-    new = [r for r in rows if r["apply_url"] not in seen]
-    first = not path.exists()
-    with path.open("a", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
-        if first:
-            w.writeheader()
-        w.writerows(new)
-    return len(new), "csv"
+    where = "sheet" if _spreadsheet() else "csv"
+    return ROLES.append(rows, key="apply_url"), where

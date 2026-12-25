@@ -4,8 +4,8 @@ Finds senior field-leadership roles in India from free sources, scores them, che
 
 Sources (free): jobspy (LinkedIn, Indeed, Naukri), Greenhouse/Lever/Ashby boards, plain careers pages, Adzuna and Jooble (optional keys), RSS feeds (optional).
 
-Secrets (all optional except the sheet pair): `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_KEY`, `RSS_FEED_URLS`.
+Secrets (sheet pair required, rest optional): `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEET_ID`, `PROFILE_MD`, `MY_NAME`, `MY_PHONE`, `MY_LINKEDIN`, `SMTP_USER`, `SMTP_APP_PASSWORD`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_KEY`, `RSS_FEED_URLS`. Repo variables: `DRY_RUN` (default true), `APPROVAL` (default required), `FOLLOWUP_DAYS`.
 
-This repo is public: it holds code and role filters only. Logs print counts, never names or contacts. No sending or auto-apply is included.
+This repo is public: it holds code and role filters only. Logs print counts, never names or contacts. Sending is off until DRY_RUN=false, and each first email needs approved=yes in the sheet. No auto-apply form filling.
 
 Run locally: `pip install -r requirements.txt && python -m jobhunt.main find`. Tests: `pytest`.

@@ -1,0 +1,26 @@
+name: send-and-inbox
+on:
+  schedule:
+    - cron: "10 * * * *"   # hourly
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency: send
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Scan inbox, then send a few
+        env:
+          DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
+          APPROVAL: ${{ vars.APPROVAL || 'required' }}
+          FOLLOWUP_DAYS: ${{ vars.FOLLOWUP_DAYS || '1,3,7,14,30,60,90' }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+        run: python -m jobhunt.main send

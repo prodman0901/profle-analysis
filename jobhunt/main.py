@@ -1,7 +1,7 @@
 """Entry point: python -m jobhunt.main find. Logs counts only (repo is public)."""
 import datetime
 import sys
-from . import sources, roles, verify, store
+from . import sources, roles, verify, store, draft, links, send, inbox, runlog
 
 VERIFY_TOP = 40
 
@@ -28,19 +28,29 @@ def find():
     now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
     rows = []
     for i, j in enumerate(kept):
-        v = verify.check(j["url"]) if i < VERIFY_TOP else {"verified_status": "not checked", "experience": "", "posted_text": ""}
+        v = verify.check(j["url"]) if i < VERIFY_TOP else {"verified_status": "not checked", "experience": "", "posted_text": "", "contact": ""}
         if v["verified_status"] == "closed":
             continue
         rows.append({"found_at_utc": now, "source": j["source"], "role": j["title"], "company": j["company"],
                      "location": j["location"], "experience": v["experience"], "fit_score": j["fit_score"],
-                     "verified_status": v["verified_status"], "posted_text": v["posted_text"],
+                     "verified_status": v["verified_status"], "posted_text": v["posted_text"], "contact": v["contact"],
                      "apply_url": j["url"], "status": "To do: review"})
     added, where = store.write(rows)
-    print(f"sources={counts} raw={len(raw)} kept={len(kept)} written={added} to={where}")
+    n_links = links.run()
+    n_drafts = draft.queue(rows)
+    summary = f"raw={len(raw)} kept={len(kept)} new={added} links={n_links} drafts={n_drafts} sources={counts}"
+    runlog.log("find", summary)
+    print(summary + f" to={where}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "find":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "find":
         find()
+    elif cmd == "send":
+        inbox.run()
+        send.run()
+    elif cmd == "inbox":
+        inbox.run()
     else:
-        print("usage: python -m jobhunt.main find")
+        print("usage: python -m jobhunt.main find|send|inbox")
