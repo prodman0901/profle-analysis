@@ -5,7 +5,10 @@ import requests
 import feedparser
 from pathlib import Path
 
+import collections
+
 UA = {"User-Agent": "Mozilla/5.0 (compatible; jobhunt/1.0)"}
+ERR = collections.Counter()   # error class counts per source (no names, safe for public logs)
 CFG = Path(__file__).resolve().parent.parent / "config"
 
 
@@ -19,24 +22,31 @@ def _job(source, title, company, location, url, description="", posted=""):
             "url": url or "", "description": (description or "")[:4000], "posted": str(posted or "")}
 
 
-def jobspy_search(hours_old=72, results=20):
+def jobspy_search(hours_old=72, results=15):
     out = []
     try:
         from jobspy import scrape_jobs
-    except Exception:
+    except Exception as e:
+        ERR["jobspy:import:" + type(e).__name__] += 1
         return out
-    sites = ["linkedin", "indeed", "naukri"]
+    sites = ["linkedin", "indeed", "naukri", "glassdoor", "google"]
     for term in _lines("titles.txt"):
         for loc in _lines("locations.txt")[:3]:
             try:
-                df = scrape_jobs(site_name=sites, search_term=term, location=loc, results_wanted=results,
-                                 hours_old=hours_old, country_indeed="India")
-            except Exception:
+                df = scrape_jobs(site_name=sites, search_term=term, google_search_term=f"{term} jobs in {loc} since yesterday",
+                                 location=loc, results_wanted=results, hours_old=hours_old, country_indeed="India",
+                                 linkedin_fetch_description=True, verbose=0)
+            except Exception as e:
+                ERR["jobspy:" + type(e).__name__] += 1
                 try:
-                    df = scrape_jobs(site_name=["linkedin", "indeed"], search_term=term, location=loc,
-                                     results_wanted=results, hours_old=hours_old, country_indeed="India")
-                except Exception:
+                    df = scrape_jobs(site_name=["linkedin", "indeed"], search_term=term, location=loc, results_wanted=results,
+                                     hours_old=hours_old, country_indeed="India", verbose=0)
+                except Exception as e2:
+                    ERR["jobspy2:" + type(e2).__name__] += 1
                     continue
+            if df is None or len(df) == 0:
+                ERR["jobspy:empty"] += 1
+                continue
             for _, r in df.iterrows():
                 out.append(_job("jobspy:" + str(r.get("site", "")), r.get("title"), r.get("company"),
                                 r.get("location"), r.get("job_url"), r.get("description"), r.get("date_posted")))
@@ -117,6 +127,10 @@ def rss():
     return out
 
 
+def _include_words():
+    return [l.lower() for l in _lines("include_title.txt")]
+
+
 def career_pages():
     """Best-effort: pull anchor text that looks like a job title from plain-HTML careers pages."""
     out = []
@@ -129,15 +143,52 @@ def career_pages():
             html = requests.get(url, headers=UA, timeout=20).text
             for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
                 text = a.get_text(" ", strip=True)
-                if 6 < len(text) < 90:
+                if 6 < len(text) < 90 and any(w in text.lower() for w in _include_words()):
                     href = requests.compat.urljoin(url, a["href"])
                     out.append(_job("careers", text, "", "", href))
-        except Exception:
+        except Exception as e:
+            ERR["careers:" + type(e).__name__] += 1
             continue
     return out
 
 
-ALL = [jobspy_search, ats_boards, adzuna, jooble, rss, career_pages]
+def portals():
+    """Best-effort scrape of India job-portal search pages (config/portals.txt). Many are script-rendered or block
+    bots and return nothing; ERR shows which. Format per line: name | url template | href must contain."""
+    out = []
+    try:
+        from bs4 import BeautifulSoup
+    except Exception:
+        return out
+    inc = _include_words()
+    for line in _lines("portals.txt"):
+        try:
+            name, tmpl, must = [x.strip() for x in line.split("|")]
+        except ValueError:
+            continue
+        for term in _lines("titles.txt")[:8]:
+            for loc in _lines("locations.txt")[:2]:
+                url = (tmpl.replace("{q}", requests.utils.quote(term)).replace("{loc}", requests.utils.quote(loc))
+                       .replace("{qs}", re.sub(r"[^a-z0-9]+", "-", term.lower()).strip("-"))
+                       .replace("{locs}", re.sub(r"[^a-z0-9]+", "-", loc.lower().split(",")[0]).strip("-")))
+                try:
+                    r = requests.get(url, headers=UA, timeout=20)
+                    if r.status_code >= 400:
+                        ERR[f"portal:{name}:{r.status_code}"] += 1
+                        continue
+                    n0 = len(out)
+                    for a in BeautifulSoup(r.text, "html.parser").find_all("a", href=True):
+                        text = a.get_text(" ", strip=True)
+                        if must in a["href"] and 8 < len(text) < 140 and any(w in text.lower() for w in inc):
+                            out.append(_job("portal:" + name, text, "", loc, requests.compat.urljoin(url, a["href"])))
+                    if len(out) == n0:
+                        ERR[f"portal:{name}:no-links"] += 1
+                except Exception as e:
+                    ERR[f"portal:{name}:{type(e).__name__}"] += 1
+    return out
+
+
+ALL = [jobspy_search, ats_boards, adzuna, jooble, rss, career_pages, portals]
 
 
 def email_alerts():

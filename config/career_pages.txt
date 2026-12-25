@@ -1,3 +1,28 @@
-# Plain careers URLs, best effort (JS-heavy pages return nothing).
+# Plain careers URLs, best effort (script-heavy pages return nothing; the run log shows which).
+# Entries marked (seen) came up in searches; the rest are the employers' usual careers addresses and are UNVERIFIED.
 https://careers.maxlifeinsurance.com/
 https://www.adityabirlacapital.com/careers
+https://www.hdfclife.com/careers
+https://careers.iciciprulife.com/
+https://www.sbilife.co.in/en/careers
+https://www.tataaia.com/careers.html
+https://www.bajajallianzlife.com/about-us/careers.html
+https://www.edelweisslife.in/careers
+https://www.generalicentral.com/careers
+https://www.canarahsbclife.com/careers
+https://www.indusindnipponlife.com/careers
+https://www.reliancenipponlife.com/careers
+https://www.starhealth.in/careers/
+https://www.nivabupa.com/careers.html
+https://www.careinsurance.com/careers.html
+https://careers.bajajfinserv.in/
+https://www.tatacapital.com/careers.html
+https://careers.icicibank.com/
+https://www.hdfcbank.com/personal/about-us/careers
+https://www.policybazaar.com/careers/
+https://www.turtlemint.com/careers/
+https://www.insurancedekho.com/careers
+https://www.angelone.in/careers
+https://www.motilaloswal.com/careers
+https://careers.drreddys.com/
+https://careers.tataconsumer.com/

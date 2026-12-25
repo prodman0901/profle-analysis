@@ -45,7 +45,7 @@ def find():
     added, where = store.write(rows)
     n_links = links.run()
     n_drafts = draft.queue(rows)
-    summary = f"raw={len(raw)} kept={len(kept)} new={added} links={n_links} drafts={n_drafts} sources={counts}"
+    summary = f"raw={len(raw)} kept={len(kept)} new={added} links={n_links} drafts={n_drafts} sources={counts} errors={dict(sources.ERR)}"
     runlog.log("find", summary)
     print(summary + f" to={where}")
 
