@@ -8,9 +8,12 @@ ROLES_COLS = ["found_at_utc", "source", "role", "company", "author", "location",
               "verified_status", "posted_text", "contact", "apply_url", "status", "jd"]
 LINKS_COLS = ["url", "added_at", "check_status"]
 SENT_COLS = ["queued_at", "apply_url", "role", "company", "to_email", "subject", "body", "approved", "status",
-             "sent_at", "followups_sent", "last_followup_at", "message_id", "jd"]
+             "sent_at", "followups_sent", "last_followup_at", "message_id", "jd", "checkins_sent"]
 SUPPRESS_COLS = ["email", "reason", "added_at"]
 RUNLOG_COLS = ["run_at_utc", "kind", "details"]
+REPLYLOG_COLS = ["message_id", "from_addr", "intent", "action", "at"]
+PENDING_COLS = ["created_at", "to_email", "role", "intent", "sensitive", "their_message", "status", "your_answer"]
+DRAFTS_COLS = ["created_at", "to_email", "subject", "body", "status"]
 
 _sheet = None
 
@@ -83,6 +86,9 @@ LINKS = Tab("links", LINKS_COLS)
 SENT = Tab("sent_log", SENT_COLS)
 SUPPRESS = Tab("suppression", SUPPRESS_COLS)
 RUNLOG = Tab("run_log", RUNLOG_COLS)
+REPLYLOG = Tab("reply_log", REPLYLOG_COLS)
+PENDING = Tab("pending_questions", PENDING_COLS)
+DRAFTS = Tab("reply_drafts", DRAFTS_COLS)
 
 
 def write(rows):

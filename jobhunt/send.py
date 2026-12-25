@@ -37,6 +37,17 @@ def ramp_cap(first_sent, now):
     return min(30 + 10 * days, DAILY_MAX)
 
 
+CHECKIN_DAYS = (14, 30, 60)
+
+
+def due_checkin(row, now):
+    n = int(row.get("checkins_sent") or 0)
+    if row["status"] != "soft_no" or n >= len(CHECKIN_DAYS) or not row.get("sent_at"):
+        return False
+    sent = datetime.datetime.strptime(row["sent_at"], "%Y-%m-%d %H:%M").replace(tzinfo=datetime.timezone.utc)
+    return (now - sent).days >= CHECKIN_DAYS[n]
+
+
 def due_followup(row, now):
     n = int(row.get("followups_sent") or 0)
     if row["status"] != "sent" or n >= len(FOLLOWUP_DAYS) or not row.get("sent_at"):
@@ -108,6 +119,8 @@ def run():
             todo.append(("first", r))
         elif due_followup(r, now):
             todo.append(("follow", r))
+        elif due_checkin(r, now):
+            todo.append(("checkin", r))
     todo = todo[:max(budget, 0)]
     if dry_run():
         print(f"DRY_RUN: would send {len(todo)} (budget {budget})")
@@ -120,6 +133,11 @@ def run():
         try:
             if kind == "first":
                 m, mid = _msg(r["to_email"], r["subject"], r["body"], attach=True, jd=r.get("jd", ""))
+            elif kind == "checkin":
+                m, mid = _msg(r["to_email"], "Re: " + r["subject"],
+                              "Hello, checking in in case a relevant role has opened up. Happy to share my resume again, "
+                              "and you can reach me on " + os.getenv("MY_PHONE", "") + ".\n\nThanks,\n" + os.getenv("MY_NAME", ""),
+                              r.get("message_id") or None)
             else:
                 m, mid = _msg(r["to_email"], "Re: " + r["subject"],
                               "Hello, following up on my note below in case it got buried. "
@@ -128,6 +146,8 @@ def run():
             smtp.send_message(m)
             if kind == "first":
                 r.update(status="sent", sent_at=_stamp(now), message_id=mid)
+            elif kind == "checkin":
+                r["checkins_sent"] = str(int(r.get("checkins_sent") or 0) + 1)
             else:
                 r["followups_sent"] = str(int(r.get("followups_sent") or 0) + 1)
                 r["last_followup_at"] = _stamp(now)

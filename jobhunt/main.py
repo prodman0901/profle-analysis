@@ -1,7 +1,7 @@
 """Entry point: python -m jobhunt.main find. Logs counts only (repo is public)."""
 import datetime
 import sys
-from . import sources, roles, verify, store, draft, links, send, inbox, runlog
+from . import sources, roles, verify, store, draft, links, send, inbox, replies, runlog
 
 VERIFY_TOP = 40
 
@@ -56,7 +56,10 @@ if __name__ == "__main__":
         find()
     elif cmd == "send":
         inbox.run()
+        replies.run()
         send.run()
+    elif cmd == "replies":
+        replies.run()
     elif cmd == "inbox":
         inbox.run()
     else:

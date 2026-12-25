@@ -57,6 +57,8 @@ def run(days=3):
         if not res:
             continue
         addr, status = res
+        if status == "replied":
+            continue          # intents and replies are handled by replies.py
         for r in rows:
             if r["to_email"].lower() == addr and r["status"] not in ("bounced", "replied", "opted_out"):
                 r["status"] = status
