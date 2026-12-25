@@ -201,15 +201,17 @@ ALL.append(linkedin_posts)
 
 def apify_posts():
     """Paid: LinkedIn hiring-post search via Apify (harvestapi/linkedin-post-search).
-    Cost is capped by queries per run x posts per query. Needs APIFY_TOKEN; skipped without it."""
+    Capped three ways: queries per run, posts per query, and a daily dollar cap shared by all runs.
+    Needs APIFY_TOKEN; skipped without it."""
+    import datetime, time
+    from . import apify_budget as ab
     token = os.getenv("APIFY_TOKEN")
     out = []
     if not token:
         return out
-    import datetime
-    roles = _lines("apify_roles.txt")
+    roles_ = _lines("apify_roles.txt")
     forms = _lines("apify_queries.txt")
-    pool = [f.replace("{r}", r) for f in forms for r in roles]
+    pool = [f.replace("{r}", r) for f in forms for r in roles_]
     per_run = int(os.getenv("APIFY_POST_QUERIES", "8"))
     max_posts = int(os.getenv("APIFY_MAX_POSTS", "20"))
     posted = os.getenv("APIFY_POSTED_LIMIT", "24h")
@@ -219,14 +221,36 @@ def apify_posts():
     slot = now.timetuple().tm_yday * 2 + (1 if now.hour >= 6 else 0)   # a different slice of the pool each run
     start = (slot * per_run) % len(pool)
     queries = [pool[(start + i) % len(pool)] for i in range(min(per_run, len(pool)))]
-    url = "https://api.apify.com/v2/acts/harvestapi~linkedin-post-search/run-sync-get-dataset-items"
+    base = "https://api.apify.com/v2"
+    today = ab.today_ist()
     for q in queries:
+        left = ab.remaining(ab.TAB.rows(), today)
+        if left < 0.03:
+            print(f"apify: daily cap ${ab.DAILY_USD:.2f} reached, stopping")
+            break
+        usd, items, rid = None, [], None
         try:
-            r = requests.post(url, params={"token": token}, timeout=300, json={
-                "searchQueries": [q], "maxPosts": max_posts, "postedLimit": posted, "sortBy": "date"})
-            items = r.json() if r.status_code < 300 else []
+            r = requests.post(f"{base}/acts/harvestapi~linkedin-post-search/runs", timeout=60,
+                              params={"token": token, "maxTotalChargeUsd": round(left, 3)},
+                              json={"searchQueries": [q], "maxPosts": max_posts, "postedLimit": posted, "sortBy": "date"})
+            run = r.json().get("data", {}) if r.status_code < 300 else {}
+            rid = run.get("id")
+            deadline = time.time() + 300
+            while rid and run.get("status") not in ("SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT") and time.time() < deadline:
+                time.sleep(8)
+                run = requests.get(f"{base}/actor-runs/{rid}", params={"token": token}, timeout=30).json().get("data", {})
+            if rid and run.get("status") not in ("SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"):
+                requests.post(f"{base}/actor-runs/{rid}/abort", params={"token": token}, timeout=30)
+            usd = run.get("usageTotalUsd")
+            if run.get("status") == "SUCCEEDED" and run.get("defaultDatasetId"):
+                d = requests.get(f"{base}/datasets/{run['defaultDatasetId']}/items", timeout=60,
+                                 params={"token": token, "clean": "true", "limit": max_posts})
+                items = d.json() if d.status_code < 300 else []
         except Exception:
-            continue
+            pass
+        finally:
+            if rid:
+                ab.record(usd if usd is not None else ab.FALLBACK_USD, "linkedin-post-search")
         for p in items if isinstance(items, list) else []:
             text = p.get("content") or ""
             link = p.get("linkedinUrl") or p.get("url") or ""
