@@ -22,6 +22,7 @@ jobs:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           RESUME_PDF_B64: ${{ secrets.RESUME_PDF_B64 }}
+          RESUME_JSON: ${{ secrets.RESUME_JSON }}
           MY_NAME: ${{ secrets.MY_NAME }}
           MY_PHONE: ${{ secrets.MY_PHONE }}
           MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}

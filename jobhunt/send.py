@@ -55,7 +55,7 @@ def _smtp():
     return s
 
 
-def _msg(to, subject, body, in_reply_to=None, attach=False):
+def _msg(to, subject, body, in_reply_to=None, attach=False, jd=""):
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = os.environ["SMTP_USER"], to, subject
     mid = f"<{uuid.uuid4()}@jobhunt>"
@@ -63,11 +63,19 @@ def _msg(to, subject, body, in_reply_to=None, attach=False):
     if in_reply_to:
         m["In-Reply-To"] = m["References"] = in_reply_to
     m.set_content(body)
-    b64 = os.getenv("RESUME_PDF_B64")
-    if attach and b64:
-        import base64
-        m.add_attachment(base64.b64decode(b64), maintype="application", subtype="pdf",
-                         filename=f"{os.getenv('MY_NAME', 'Resume')} Resume.pdf")
+    if attach:
+        pdf = None
+        try:
+            from . import resume
+            pdf = resume.make(jd)              # tailored to this role's JD (needs RESUME_JSON)
+        except Exception:
+            pdf = None
+        if pdf is None and os.getenv("RESUME_PDF_B64"):
+            import base64
+            pdf = base64.b64decode(os.environ["RESUME_PDF_B64"])   # static fallback
+        if pdf:
+            m.add_attachment(pdf, maintype="application", subtype="pdf",
+                             filename=f"{os.getenv('MY_NAME', 'Resume')} Resume.pdf")
     return m, mid
 
 
@@ -111,7 +119,7 @@ def run():
     for kind, r in todo:
         try:
             if kind == "first":
-                m, mid = _msg(r["to_email"], r["subject"], r["body"], attach=True)
+                m, mid = _msg(r["to_email"], r["subject"], r["body"], attach=True, jd=r.get("jd", ""))
             else:
                 m, mid = _msg(r["to_email"], "Re: " + r["subject"],
                               "Hello, following up on my note below in case it got buried. "

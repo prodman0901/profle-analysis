@@ -60,6 +60,13 @@ def _bullets(prof):
     return [NOTE.sub("", b).strip() for s in profile.sections(prof) for b in s["bullets"]]
 
 
+def crisp(b):
+    """One short line: drop parentheticals and everything after the first ';'."""
+    b = re.sub(r"\s*\([^)]*\)", "", b)
+    b = b.split(";")[0].strip().rstrip(".")
+    return b
+
+
 def build(job, prof, first="", post_text=""):
     name = os.getenv("MY_NAME", "")
     phone, link = os.getenv("MY_PHONE", ""), os.getenv("MY_LINKEDIN", "")
@@ -85,13 +92,12 @@ def build(job, prof, first="", post_text=""):
     comp = (job.get("company") or "").strip()
     city = (CITY.search(post_text or "") or [None])[0]
     where = f" in {city.title()}" if city else ""
-    has_resume = bool(os.getenv("RESUME_PDF_B64"))
-    opening = (f"I came across the {role} opening{' at ' + comp if comp else ''}{where}. "
-               f"The focus on {hooks[0]} is exactly where I have spent my career, so I am applying.")
-    body = (f"{'Hi ' + first if first else 'Hello'},\n\n{opening}\n\nWhy I'm a strong fit for the {role} role:\n"
-            + "\n".join(f"\u2022 {b}" for b in bullets)
-            + ("\n\nMy resume is attached. Happy to talk whenever suits you." if has_resume
-               else "\n\nHappy to share my resume and talk whenever suits you.")
+    has_resume = bool(os.getenv("RESUME_JSON") or os.getenv("RESUME_PDF_B64"))
+    body = (f"{'Hi ' + first if first else 'Hello'},\n\n"
+            f"Applying for the {role} role{' at ' + comp if comp else ''}{where}. Why I'm a fit:\n"
+            + "\n".join(f"\u2022 {crisp(b)}" for b in bullets)
+            + (f"\n\nMy resume is attached, tailored to this role. Call me on {phone}." if has_resume
+               else f"\n\nHappy to share my resume. Call me on {phone}.")
             + f"\n\n{OPT_OUT}\n\nThanks,\n{name}\n{phone}\n{link}\n")
     if not profile.numbers_ok(body, prof + " " + phone + " " + link):
         return None
@@ -109,12 +115,12 @@ def queue(roles_rows):
             continue
         if r.get("verified_status") not in ("open", "unknown", "lead (login wall)") or int(r.get("fit_score") or 0) < MIN_SCORE:
             continue
-        d = build({"role": r["role"], "company": r.get("company", "")}, prof, first_name(r.get("author", "")), r.get("post_text", ""))
+        d = build({"role": r["role"], "company": r.get("company", "")}, prof, first_name(r.get("author", "")), r.get("jd", ""))
         if not d:
             continue
         new.append({"queued_at": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"), "apply_url": r["apply_url"],
                     "role": r["role"], "company": r.get("company", ""), "to_email": c, "subject": d["subject"],
                     "body": d["body"], "approved": "", "status": "queued", "sent_at": "", "followups_sent": "0",
-                    "last_followup_at": "", "message_id": ""})
+                    "last_followup_at": "", "message_id": "", "jd": (r.get("jd") or "")[:2500]})
         sent.add(c)
     return store.SENT.append(new, key="to_email")

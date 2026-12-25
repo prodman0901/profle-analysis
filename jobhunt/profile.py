@@ -38,5 +38,6 @@ NUM = re.compile(r"\d[\d,\.]*")
 
 def numbers_ok(body, allowed_text):
     """Every number in the email must appear in the profile or the allowed contact text."""
-    allowed = set(NUM.findall(allowed_text))
-    return all(n in allowed for n in NUM.findall(body))
+    clean = lambda n: n.rstrip(".,")
+    allowed = {clean(n) for n in NUM.findall(allowed_text)}
+    return all(clean(n) in allowed for n in NUM.findall(body))

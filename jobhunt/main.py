@@ -41,7 +41,7 @@ def find():
                      "location": j["location"], "experience": v["experience"], "fit_score": j["fit_score"],
                      "verified_status": v["verified_status"], "posted_text": v["posted_text"], "contact": v["contact"],
                      "apply_url": j["url"], "status": "To do: review",
-                     "post_text": (j.get("description") or "")[:1500] if j["source"] in roles.POST_SOURCES else ""})
+                     "jd": ((j.get("description") or "") or v.get("page_text", ""))[:2500]})
     added, where = store.write(rows)
     n_links = links.run()
     n_drafts = draft.queue(rows)

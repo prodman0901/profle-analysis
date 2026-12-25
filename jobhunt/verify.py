@@ -27,7 +27,7 @@ def classify(status_code, text):
 
 
 def check(url, timeout=20):
-    res = {"verified_status": "unknown", "experience": "", "posted_text": "", "contact": ""}
+    res = {"verified_status": "unknown", "experience": "", "posted_text": "", "contact": "", "page_text": ""}
     if not url:
         return res
     try:
@@ -39,6 +39,7 @@ def check(url, timeout=20):
     lo, hi = parse_experience(r.text[:20000])
     if lo is not None:
         res["experience"] = f"{lo}-{hi}" if hi else f"{lo}+"
+    res["page_text"] = re.sub(r"\s+", " ", re.sub(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", " ", r.text, flags=re.S | re.I))[:2500]
     res["contact"] = ";".join(sorted({e.lower() for e in EMAIL.findall(r.text[:40000]) if not any(b in e.lower() for b in BAD_EMAIL)})[:3])
     m = DATE.search(r.text[:20000])
     if m:
