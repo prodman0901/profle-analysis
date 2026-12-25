@@ -1,0 +1,8 @@
+# Google queries for LinkedIn hiring posts. {loc} is replaced per location.
+site:linkedin.com/posts "hiring" "cluster head" insurance {loc}
+site:linkedin.com/posts "hiring" "regional manager" agency {loc}
+site:linkedin.com/posts "hiring" "zonal" sales {loc}
+site:linkedin.com/posts "hiring" "branch head" insurance {loc}
+site:linkedin.com/posts "hiring" "area business manager" {loc}
+site:linkedin.com/posts "hiring" "regional business head" {loc}
+site:linkedin.com/posts "hiring" "agency development" {loc}

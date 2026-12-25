@@ -174,3 +174,26 @@ def email_alerts():
 
 
 ALL.append(email_alerts)
+
+
+def linkedin_posts():
+    """Free route: Google Custom Search (100 queries/day free) for LinkedIn hiring posts.
+    Posts sit behind LinkedIn's sign-in wall, so these are leads: they cannot be opened or verified."""
+    key, cx = os.getenv("GOOGLE_CSE_KEY"), os.getenv("GOOGLE_CSE_ID")
+    out = []
+    if not (key and cx):
+        return out
+    locs = ["Nagpur", "Maharashtra", "India"]
+    for q in _lines("post_queries.txt"):
+        for loc in locs:
+            try:
+                d = requests.get("https://www.googleapis.com/customsearch/v1", timeout=20, params={
+                    "key": key, "cx": cx, "q": q.replace("{loc}", loc), "num": 10, "dateRestrict": "d14"}).json()
+                for it in d.get("items", []):
+                    out.append(_job("linkedin-post", it.get("title"), "", loc, it.get("link"), it.get("snippet")))
+            except Exception:
+                continue
+    return out
+
+
+ALL.append(linkedin_posts)

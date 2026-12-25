@@ -28,7 +28,12 @@ def find():
     now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
     rows = []
     for i, j in enumerate(kept):
-        v = verify.check(j["url"]) if i < VERIFY_TOP else {"verified_status": "not checked", "experience": "", "posted_text": "", "contact": ""}
+        if j["source"] == "linkedin-post":
+            v = {"verified_status": "lead (login wall)", "experience": "", "posted_text": "", "contact": ""}
+        elif i < VERIFY_TOP:
+            v = verify.check(j["url"])
+        else:
+            v = {"verified_status": "not checked", "experience": "", "posted_text": "", "contact": ""}
         if v["verified_status"] == "closed":
             continue
         rows.append({"found_at_utc": now, "source": j["source"], "role": j["title"], "company": j["company"],
