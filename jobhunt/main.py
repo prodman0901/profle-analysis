@@ -11,7 +11,8 @@ def find():
     for fn in sources.ALL:
         try:
             got = fn()
-        except Exception:
+        except Exception as e:
+            sources.ERR[f"{fn.__name__}:crash:{type(e).__name__}"] += 1
             got = []
         counts[fn.__name__] = len(got)
         raw.extend(got)
