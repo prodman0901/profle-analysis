@@ -17,9 +17,16 @@ def _lines(name):
     return [l.strip() for l in p.read_text().splitlines() if l.strip() and not l.startswith("#")] if p.exists() else []
 
 
+def _s(v):
+    """Text from any value; NaN/None become ''."""
+    if v is None or (isinstance(v, float) and v != v):
+        return ""
+    return str(v)
+
+
 def _job(source, title, company, location, url, description="", posted=""):
-    return {"source": source, "title": title or "", "company": company or "", "location": location or "",
-            "url": url or "", "description": (description or "")[:4000], "posted": str(posted or "")}
+    return {"source": source, "title": _s(title), "company": _s(company), "location": _s(location),
+            "url": _s(url), "description": _s(description)[:4000], "posted": _s(posted)}
 
 
 def jobspy_search(hours_old=72, results=15):

@@ -82,3 +82,9 @@ def test_internal_notes_never_reach_email(monkeypatch):
     d = draft.build({"role": "Cluster Head"}, prof, "", "agency team sales leadership")
     assert d and "do not" not in d["body"].lower() and "not in resume" not in d["body"].lower()
     assert ".." not in d["body"]
+
+
+def test_job_tolerates_nan():
+    from jobhunt import sources
+    j = sources._job("x", float("nan"), None, float("nan"), "http://a", float("nan"), float("nan"))
+    assert j["title"] == "" and j["description"] == "" and j["url"] == "http://a"
