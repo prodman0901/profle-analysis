@@ -1,0 +1,9 @@
+# LinkedIn post searches for Apify (no site: operator). {r} = role phrase below.
+"hiring" "{r}" India
+"we're hiring" "{r}" India
+"{r}" India "years of experience"
+"{r}" "immediate joiners"
+"{r}" India CTC LPA hiring
+"opening for" "{r}" India
+"hiring" "{r}" Nagpur
+"hiring" "{r}" Maharashtra

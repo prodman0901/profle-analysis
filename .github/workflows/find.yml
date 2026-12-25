@@ -23,6 +23,9 @@ jobs:
           RSS_FEED_URLS: ${{ secrets.RSS_FEED_URLS }}
           GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
           GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          APIFY_POST_QUERIES: ${{ vars.APIFY_POST_QUERIES || '8' }}
+          APIFY_MAX_POSTS: ${{ vars.APIFY_MAX_POSTS || '20' }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
           ALERT_IMAP_USER: ${{ secrets.ALERT_IMAP_USER }}

@@ -89,6 +89,13 @@ def score(job):
     return min(s, 100)
 
 
+POST_SOURCES = ("apify-post", "linkedin-post")
+
+
 def keep(job):
     text = f"{job.get('title','')} {job.get('description') or ''}"
+    if job.get("source") in POST_SOURCES:
+        low = text.lower()
+        bad = any(re.search(r"\b" + re.escape(w) + r"\b", low[:300]) for w in ["intern", "interns", "internship", "trainee", "trainees", "fresher", "freshers"])
+        return (not bad) and any(w in low for w in INCLUDE) and experience_ok(text) and india_ok(job.get("location"), job.get("description") or "")
     return title_ok(job.get("title")) and experience_ok(text) and india_ok(job.get("location"), job.get("description") or "")

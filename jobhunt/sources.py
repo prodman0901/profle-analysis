@@ -197,3 +197,47 @@ def linkedin_posts():
 
 
 ALL.append(linkedin_posts)
+
+
+def apify_posts():
+    """Paid: LinkedIn hiring-post search via Apify (harvestapi/linkedin-post-search).
+    Cost is capped by queries per run x posts per query. Needs APIFY_TOKEN; skipped without it."""
+    token = os.getenv("APIFY_TOKEN")
+    out = []
+    if not token:
+        return out
+    import datetime
+    roles = _lines("apify_roles.txt")
+    forms = _lines("apify_queries.txt")
+    pool = [f.replace("{r}", r) for f in forms for r in roles]
+    per_run = int(os.getenv("APIFY_POST_QUERIES", "8"))
+    max_posts = int(os.getenv("APIFY_MAX_POSTS", "20"))
+    posted = os.getenv("APIFY_POSTED_LIMIT", "24h")
+    if not pool:
+        return out
+    now = datetime.datetime.utcnow()
+    slot = now.timetuple().tm_yday * 2 + (1 if now.hour >= 6 else 0)   # a different slice of the pool each run
+    start = (slot * per_run) % len(pool)
+    queries = [pool[(start + i) % len(pool)] for i in range(min(per_run, len(pool)))]
+    url = "https://api.apify.com/v2/acts/harvestapi~linkedin-post-search/run-sync-get-dataset-items"
+    for q in queries:
+        try:
+            r = requests.post(url, params={"token": token}, timeout=300, json={
+                "searchQueries": [q], "maxPosts": max_posts, "postedLimit": posted, "sortBy": "date"})
+            items = r.json() if r.status_code < 300 else []
+        except Exception:
+            continue
+        for p in items if isinstance(items, list) else []:
+            text = p.get("content") or ""
+            link = p.get("linkedinUrl") or p.get("url") or ""
+            if not (text and link):
+                continue
+            j = _job("apify-post", text.strip().split("\n")[0][:140], (p.get("author") or {}).get("name", ""),
+                     "", link, text, p.get("postedAt") if not isinstance(p.get("postedAt"), dict) else p["postedAt"].get("date"))
+            mails = {e.lower() for e in re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text)}
+            j["contact"] = ";".join(sorted(mails)[:3])
+            out.append(j)
+    return out
+
+
+ALL.append(apify_posts)

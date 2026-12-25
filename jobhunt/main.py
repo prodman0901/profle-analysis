@@ -28,8 +28,9 @@ def find():
     now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
     rows = []
     for i, j in enumerate(kept):
-        if j["source"] == "linkedin-post":
-            v = {"verified_status": "lead (login wall)", "experience": "", "posted_text": "", "contact": ""}
+        if j["source"] in roles.POST_SOURCES:
+            v = {"verified_status": "lead (login wall)", "experience": "", "posted_text": j.get("posted", "")[:40],
+                 "contact": j.get("contact", "")}
         elif i < VERIFY_TOP:
             v = verify.check(j["url"])
         else:

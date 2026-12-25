@@ -31,3 +31,15 @@ def test_verify_classify():
     assert verify.classify(403, "") == "blocked"
     assert verify.classify(200, "This job has expired " + "x" * 400) == "closed"
     assert verify.classify(200, "Apply now " * 60) == "open"
+
+
+def test_post_keep():
+    ok = {"source": "apify-post", "title": "We are hiring!", "location": "",
+          "description": "We're hiring a Cluster Head for insurance in Nagpur. 8-12 years. Mail hr@x.com"}
+    assert roles.keep(ok)
+    junior = dict(ok, description="Hiring interns for regional sales")
+    assert not roles.keep(junior)
+    low = dict(ok, description="Cluster Head needed, 1-3 years experience")
+    assert not roles.keep(low)
+    abroad = dict(ok, description="Regional manager role in Dubai, UAE. 10 years")
+    assert not roles.keep(abroad)
