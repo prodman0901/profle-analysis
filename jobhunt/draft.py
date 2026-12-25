@@ -52,8 +52,12 @@ def pick_themes(text, k=3):
     return picks
 
 
+NOTE = re.compile(r"\s*\([^)]*(?:do not|don't|not in resume|internal)[^)]*\)\.?", re.I)
+
+
 def _bullets(prof):
-    return [b for s in profile.sections(prof) for b in s["bullets"]]
+    """Profile bullets with internal notes such as '(Dates not in resume: do not state them.)' removed."""
+    return [NOTE.sub("", b).strip() for s in profile.sections(prof) for b in s["bullets"]]
 
 
 def build(job, prof, first="", post_text=""):

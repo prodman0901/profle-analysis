@@ -73,3 +73,12 @@ def test_send_rules():
     row["followups_sent"] = "1"
     assert not send.due_followup(row, mon)
     assert send.dry_run() and not send.approval_required()
+
+
+def test_internal_notes_never_reach_email(monkeypatch):
+    monkeypatch.setenv("MY_NAME", "A B")
+    monkeypatch.setenv("MY_PHONE", "+91 98765 43210")
+    prof = PROF.replace("- 2x MDRT achiever.", "- 3 promotions in 4 years. (Dates not in resume: do not state them.)\n- 2x MDRT achiever.")
+    d = draft.build({"role": "Cluster Head"}, prof, "", "agency team sales leadership")
+    assert d and "do not" not in d["body"].lower() and "not in resume" not in d["body"].lower()
+    assert ".." not in d["body"]
