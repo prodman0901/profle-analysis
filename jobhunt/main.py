@@ -1,7 +1,7 @@
 """Entry point: python -m jobhunt.main find. Logs counts only (repo is public)."""
 import datetime
 import sys
-from . import sources, roles, verify, store, draft, links, send, inbox, replies, runlog
+from . import sources, roles, verify, store, draft, links, send, inbox, replies, runlog, contacts
 
 VERIFY_TOP = 40
 
@@ -45,7 +45,12 @@ def find():
                      "jd": ((j.get("description") or "") or v.get("page_text", ""))[:2500]})
     added, where = store.write(rows)
     n_links = links.run()
-    n_drafts = draft.queue(rows)
+    try:
+        all_rows = contacts.enrich(draft.MIN_SCORE)       # fill contact emails from company sites (cached)
+    except Exception as e:
+        sources.ERR[f"contacts:crash:{type(e).__name__}"] += 1
+        all_rows = rows
+    n_drafts = draft.queue(all_rows)
     summary = f"raw={len(raw)} kept={len(kept)} new={added} links={n_links} drafts={n_drafts} sources={counts} errors={dict(sources.ERR)}"
     runlog.log("find", summary)
     print(summary + f" to={where}")
