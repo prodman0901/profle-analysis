@@ -1,24 +1,21 @@
 name: watchdog
 on:
   schedule:
-    - cron: "20 * * * *"
+    - cron: "20 * * * *"     # hourly
   workflow_dispatch:
+concurrency: {group: watchdog, cancel-in-progress: false}
 permissions:
   actions: write
   contents: read
 jobs:
-  check:
+  watch:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Restart find-roles if no success in 8 hours
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m jobhunt.watchdog
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          last=$(gh run list --workflow find.yml --status success --limit 1 --json createdAt -q '.[0].createdAt')
-          now=$(date -u +%s)
-          if [ -z "$last" ] || [ $(( now - $(date -u -d "$last" +%s) )) -gt 28800 ]; then
-            gh workflow run find.yml && echo "restarted find-roles"
-          else
-            echo "find-roles is on schedule"
-          fi
+          GITHUB_REPOSITORY: ${{ github.repository }}

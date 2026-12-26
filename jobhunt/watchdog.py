@@ -1,0 +1,87 @@
+"""Watchdog (port of ResearchL's, hourly). Makes sure the scheduled jobs really ran: GitHub's cron is layer one, this is layer two.
+Starts whatever is missing or failed (max WATCHDOG_MAX_RETRIES failed attempts per workflow per IST day) and re-enables any
+workflow GitHub switched off for inactivity. Needs GH_TOKEN (actions: write) and GITHUB_REPOSITORY. Times are IST."""
+import json
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
+LIVE = ("queued", "in_progress", "waiting", "requested", "pending")
+BAD = ("failure", "cancelled", "timed_out", "startup_failure")
+MAX_RETRIES = int(os.getenv("WATCHDOG_MAX_RETRIES") or "4")
+
+
+def api(path, method="GET", data=None):
+    req = urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}", method=method,
+                                 data=json.dumps(data).encode() if data is not None else None,
+                                 headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json",
+                                          "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body = r.read().decode()
+            return json.loads(body) if body else {}
+    except urllib.error.HTTPError as e:
+        print(f"[warn] {method} {path}: {e.code}")
+        return None
+
+
+def ts(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def runs_since(wf, since):
+    q = urllib.parse.quote(">=" + since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return (api(f"actions/workflows/{wf}/runs?per_page=50&created={q}") or {}).get("workflow_runs", [])
+
+
+def decide(runs, now, max_retries=MAX_RETRIES, min_gap_min=20):
+    """-> 'ok' | 'giveup' | 'wait' | 'dispatch'   (pure, so it can be tested)"""
+    if any(r["status"] in LIVE or r["conclusion"] == "success" for r in runs):
+        return "ok"
+    if len([r for r in runs if r["status"] == "completed" and r["conclusion"] in BAD]) >= max_retries:
+        return "giveup"
+    if runs and now - ts(max(r["created_at"] for r in runs)).astimezone(IST) < timedelta(minutes=min_gap_min):
+        return "wait"
+    return "dispatch"
+
+
+def ensure(wf, since, due_after, now, min_gap_min=20):
+    if now < due_after:
+        return f"{wf}: not due yet"
+    runs = runs_since(wf, since)
+    d = decide(runs, now, min_gap_min=min_gap_min)
+    if d == "ok":
+        return f"{wf}: ok ({len(runs)} run(s) since {since.strftime('%H:%M')} IST)"
+    if d == "giveup":
+        return f"{wf}: MISSING, too many failed attempts today, giving up until tomorrow (check Actions logs)"
+    if d == "wait":
+        return f"{wf}: last attempt is recent, waiting"
+    r = api(f"actions/workflows/{wf}/dispatches", "POST", {"ref": "main"})
+    return f"{wf}: MISSING or failed -> dispatched" + (" (dispatch refused)" if r is None else "")
+
+
+def main():
+    now = datetime.now(IST)
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    at = lambda h, m=0: day + timedelta(hours=h, minutes=m)
+    out = []
+    out.append(ensure("find.yml", at(7, 50), at(8, 40), now))          # morning search (scheduled 08:00 IST)
+    out.append(ensure("find.yml", at(13, 50), at(14, 40), now))        # afternoon search (scheduled 14:00 IST)
+    if now.weekday() < 5 and 8 <= now.hour < 21 and now >= at(8, 40):  # sending: a run in the last 95 min, weekdays 08:00-21:00 IST
+        out.append(ensure("send.yml", now - timedelta(minutes=95), at(8, 40), now, min_gap_min=15))
+    for w in (api("actions/workflows") or {}).get("workflows", []):    # GitHub switches schedules off after 60 days of no repo activity
+        if w["state"].startswith("disabled_inactivity"):
+            api(f"actions/workflows/{w['id']}/enable", "PUT")
+            out.append(f"{w['path']}: was disabled for inactivity -> re-enabled")
+    print(f"watchdog {now.strftime('%d %b %H:%M')} IST")
+    for o in out:
+        print(" ", o)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        open(os.environ["GITHUB_STEP_SUMMARY"], "a").write("\n".join(f"- {o}" for o in out) + "\n")
+
+
+if __name__ == "__main__":
+    main()
