@@ -1,0 +1,29 @@
+name: auto-apply
+on:
+  schedule:
+    - cron: "50 3,9 * * *"   # after each find run (09:20 and 15:20 IST)
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency: apply
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt playwright && playwright install --with-deps chromium
+      - name: Fill and (if APPLY_LIVE=true) submit application forms
+        env:
+          APPLY_LIVE: ${{ vars.APPLY_LIVE || 'false' }}
+          APPLY_MAX_PER_RUN: ${{ vars.APPLY_MAX_PER_RUN || '15' }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          RESUME_JSON: ${{ secrets.RESUME_JSON }}
+          MY_NAME: ${{ secrets.MY_NAME }}
+          MY_PHONE: ${{ secrets.MY_PHONE }}
+          MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}
+          MY_EMAIL: ${{ secrets.SMTP_USER }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+        run: python -m jobhunt.main apply

@@ -9,7 +9,7 @@ VERIFY_TOP = 40
 
 def find():
     raw, counts = [], {}
-    want = (os.getenv("SOURCES") or "linkedin_posts,apify_posts").strip().lower()   # default: LinkedIn posts only; SOURCES=all re-enables the rest
+    want = (os.getenv("SOURCES") or "all").strip().lower()   # default: every source (portals, jobspy, career pages, LinkedIn posts); set SOURCES to a comma list to narrow
     for fn in sources.ALL:
         if want != "all" and fn.__name__ not in [w.strip() for w in want.split(",")]:
             continue
@@ -68,6 +68,9 @@ if __name__ == "__main__":
         inbox.run()
         replies.run()
         send.run()
+    elif cmd == "apply":
+        from . import apply
+        apply.run()
     elif cmd == "replies":
         replies.run()
     elif cmd == "inbox":

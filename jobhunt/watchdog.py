@@ -70,6 +70,8 @@ def main():
     out = []
     out.append(ensure("find.yml", at(7, 50), at(8, 40), now))          # morning search (scheduled 08:00 IST)
     out.append(ensure("find.yml", at(13, 50), at(14, 40), now))        # afternoon search (scheduled 14:00 IST)
+    out.append(ensure("apply.yml", at(9, 15), at(10, 0), now))         # morning auto-apply (scheduled 09:20 IST)
+    out.append(ensure("apply.yml", at(15, 15), at(16, 0), now))        # afternoon auto-apply (scheduled 15:20 IST)
     if now.weekday() < 5 and 8 <= now.hour < 21 and now >= at(8, 40):  # sending: a run in the last 95 min, weekdays 08:00-21:00 IST
         out.append(ensure("send.yml", now - timedelta(minutes=95), at(8, 40), now, min_gap_min=15))
     for w in (api("actions/workflows") or {}).get("workflows", []):    # GitHub switches schedules off after 60 days of no repo activity
