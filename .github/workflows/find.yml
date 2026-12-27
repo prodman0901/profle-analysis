@@ -23,6 +23,7 @@ jobs:
           RSS_FEED_URLS: ${{ secrets.RSS_FEED_URLS }}
           GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
           GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}
+          SOURCES: ${{ vars.SOURCES }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           APIFY_POST_QUERIES: ${{ vars.APIFY_POST_QUERIES || '8' }}
           APIFY_MAX_POSTS: ${{ vars.APIFY_MAX_POSTS || '20' }}

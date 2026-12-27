@@ -1,3 +1,4 @@
+import os
 """Entry point: python -m jobhunt.main find. Logs counts only (repo is public)."""
 import datetime
 import sys
@@ -8,7 +9,10 @@ VERIFY_TOP = 40
 
 def find():
     raw, counts = [], {}
+    want = (os.getenv("SOURCES") or "linkedin_posts,apify_posts").strip().lower()   # default: LinkedIn posts only; SOURCES=all re-enables the rest
     for fn in sources.ALL:
+        if want != "all" and fn.__name__ not in [w.strip() for w in want.split(",")]:
+            continue
         try:
             got = fn()
         except Exception as e:
