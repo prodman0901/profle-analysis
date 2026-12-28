@@ -74,10 +74,13 @@ def main():
     out.append(ensure("apply.yml", at(15, 15), at(16, 0), now))        # afternoon auto-apply (scheduled 15:20 IST)
     if now.weekday() < 5 and 8 <= now.hour < 21 and now >= at(8, 40):  # sending: a run in the last 95 min, weekdays 08:00-21:00 IST
         out.append(ensure("send.yml", now - timedelta(minutes=95), at(8, 40), now, min_gap_min=15))
-    for w in (api("actions/workflows") or {}).get("workflows", []):    # GitHub switches schedules off after 60 days of no repo activity
-        if w["state"].startswith("disabled_inactivity"):
-            api(f"actions/workflows/{w['id']}/enable", "PUT")
-            out.append(f"{w['path']}: was disabled for inactivity -> re-enabled")
+    for w in (api("actions/workflows") or {}).get("workflows", []):
+        if w["path"].endswith(".yml") and w["state"] in ("active", "disabled_inactivity", "disabled_manually"):
+            if w["state"] == "disabled_manually":
+                continue                                               # switched off on purpose: leave it
+            api(f"actions/workflows/{w['id']}/enable", "PUT")          # also resets the 60-day inactivity timer, itself included
+            if w["state"] == "disabled_inactivity":
+                out.append(f"{w['path']}: was disabled for inactivity -> re-enabled")
     print(f"watchdog {now.strftime('%d %b %H:%M')} IST")
     for o in out:
         print(" ", o)
