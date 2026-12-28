@@ -34,11 +34,28 @@ def me():
             "linkedin": os.getenv("MY_LINKEDIN", ""), "city": os.getenv("MY_CITY") or "Nagpur", "exp": os.getenv("MY_EXP_YEARS") or "12"}
 
 
-def target(row):
-    """The employer page to apply on: the role link if it is not a job board, else a link found in the post text."""
+SHORT = re.compile(r"lnkd\.in|bit\.ly|tinyurl|goo\.gl|t\.co|rebrand\.ly|cutt\.ly|forms\.gle|buff\.ly|ow\.ly", re.I)
+
+
+def _resolve(u):
+    """Follow a shortened link to where it lands."""
+    try:
+        import requests
+        return requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, timeout=10, allow_redirects=True).url
+    except Exception:
+        return u
+
+
+def target(row, resolve=True):
+    """The employer page to apply on: the role link if it is not a job board, else a link found in the post text
+    (shortened links are followed first)."""
     for u in [row.get("apply_url", "")] + URL.findall(row.get("jd", "") + " " + row.get("post_text", "")):
         u = (u or "").rstrip(".,;")
-        if u.startswith("http") and not BOARD.search(u):
+        if not u.startswith("http"):
+            continue
+        if resolve and SHORT.search(u):
+            u = _resolve(u)
+        if not BOARD.search(u):
             return u
     return ""
 

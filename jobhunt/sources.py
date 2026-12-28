@@ -312,6 +312,14 @@ def apify_posts():
         for p in items if isinstance(items, list) else []:
             text = p.get("content") or ""
             link = p.get("linkedinUrl") or p.get("url") or ""
+            extra = []
+            for k in ("links", "externalLinks", "externalUrl", "articleUrl", "applyUrl", "attachments"):
+                v = p.get(k)
+                for x in (v if isinstance(v, list) else [v]):
+                    x = x.get("url") or x.get("link") or "" if isinstance(x, dict) else x
+                    if isinstance(x, str) and x.startswith("http"):
+                        extra.append(x)
+            text = text + ("\n" + "\n".join(dict.fromkeys(extra)) if extra else "")
             if not (text and link):
                 continue
             j = _job("apify-post", text.strip().split("\n")[0][:140], "",
