@@ -48,6 +48,41 @@ def decide(runs, now, max_retries=MAX_RETRIES, min_gap_min=20):
     return "dispatch"
 
 
+ALERTS = []
+
+
+def alert(line):
+    ALERTS.append(line)
+
+
+def send_alerts(now):
+    """One email per watchdog run, to the mailbox itself, listing what went wrong. No personal data, only workflow names and run links."""
+    user, pw = os.getenv("SMTP_USER"), os.getenv("SMTP_APP_PASSWORD")
+    if not (ALERTS and user and pw):
+        return
+    import smtplib
+    from email.message import EmailMessage
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = user, user, "Job-hunt alert: " + ALERTS[0][:60]
+    m.set_content("The job-hunt automation needs a look.\n\n" + "\n".join("- " + a for a in ALERTS)
+                  + f"\n\nChecked {now.strftime('%d %b %H:%M')} IST. The watchdog has already tried to restart what it could. "
+                  "Logs: https://github.com/" + os.environ["GITHUB_REPOSITORY"] + "/actions\n")
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as sm:
+            sm.login(user, pw)
+            sm.send_message(m)
+    except Exception as e:
+        print(f"[warn] alert email failed: {type(e).__name__}")
+
+
+def recent_failures(now, minutes=75):
+    """Any failed run of the main jobs in the last ~hour (one hourly watchdog pass sees each failure once)."""
+    for wf in ("find.yml", "send.yml", "apply.yml"):
+        for r in runs_since(wf, now - timedelta(minutes=minutes)):
+            if r["status"] == "completed" and r["conclusion"] in BAD:
+                alert(f"{wf} run failed ({r['conclusion']}): {r['html_url']}")
+
+
 def ensure(wf, since, due_after, now, min_gap_min=20):
     if now < due_after:
         return f"{wf}: not due yet"
@@ -56,10 +91,13 @@ def ensure(wf, since, due_after, now, min_gap_min=20):
     if d == "ok":
         return f"{wf}: ok ({len(runs)} run(s) since {since.strftime('%H:%M')} IST)"
     if d == "giveup":
+        if any(now - ts(r["created_at"]).astimezone(IST) < timedelta(minutes=75) for r in runs):
+            alert(f"{wf}: still failing after {MAX_RETRIES} automatic restarts today; giving up until tomorrow")
         return f"{wf}: MISSING, too many failed attempts today, giving up until tomorrow (check Actions logs)"
     if d == "wait":
         return f"{wf}: last attempt is recent, waiting"
     r = api(f"actions/workflows/{wf}/dispatches", "POST", {"ref": "main"})
+    alert(f"{wf}: had not run on time, restarted automatically" + (" (restart refused by GitHub)" if r is None else ""))
     return f"{wf}: MISSING or failed -> dispatched" + (" (dispatch refused)" if r is None else "")
 
 
@@ -81,6 +119,8 @@ def main():
             api(f"actions/workflows/{w['id']}/enable", "PUT")          # also resets the 60-day inactivity timer, itself included
             if w["state"] == "disabled_inactivity":
                 out.append(f"{w['path']}: was disabled for inactivity -> re-enabled")
+    recent_failures(now)
+    send_alerts(now)
     print(f"watchdog {now.strftime('%d %b %H:%M')} IST")
     for o in out:
         print(" ", o)
