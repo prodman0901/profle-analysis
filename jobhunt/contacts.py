@@ -18,7 +18,7 @@ PAGES = ["", "/careers", "/jobs", "/contact", "/contact-us", "/about", "/about-u
 THIRD = re.compile(r"(gmail|yahoo|outlook|hotmail|example|sentry|wixpress|godaddy|domain)\.", re.I)
 SUFFIX = re.compile(r"\b(pvt|private|ltd|limited|llp|inc|llc|corp|corporation|india|co)\b\.?", re.I)
 SKIP = re.compile(r"confidential|undisclosed|consultanc|staffing|recruit|placement|manpower|hr solutions|job|naukri|linkedin", re.I)
-COLS = ["company", "domain", "emails", "checked"]
+COLS = ["company", "domain", "emails", "checked", "guessed", "guessed_on"]
 TAB = store.Tab("company_contacts", COLS)
 MAX_LOOKUPS = int(os.getenv("CONTACT_LOOKUP_MAX") or "120")
 
@@ -72,6 +72,28 @@ def _look(name):
         return name, "", []
 
 
+GUESS_LOCALS = ["careers", "hr", "recruitment", "jobs"]     # tried in this order, one new pattern per company after a bounce
+GUESS_PER_DAY = int(os.getenv("GUESS_PER_DAY") or "15")
+GUESS_MIN_SCORE = int(os.getenv("GUESS_MIN_SCORE") or "60")
+
+
+def has_mx(domain):
+    try:
+        import dns.resolver
+        return bool(list(dns.resolver.resolve(domain, "MX", lifetime=6)))
+    except Exception:
+        return False
+
+
+def next_guess(domain, tried, blocked):
+    """Next untried hiring pattern at this domain that has not bounced/opted out, or ''."""
+    for loc in GUESS_LOCALS:
+        a = f"{loc}@{domain}"
+        if a not in tried and a not in blocked:
+            return a
+    return ""
+
+
 def lookup(names):
     """-> {company.lower(): [emails]}; looks up new companies (capped per run) and remembers every result."""
     cache = TAB.rows()
@@ -103,18 +125,54 @@ def enrich(min_score=50):
     names = list(dict.fromkeys(r["company"] for r in sorted(need, key=lambda r: -int(r.get("fit_score") or 0))))
     known = lookup(names)
     n = checked = 0
+    def fill(r, addr):
+        nonlocal n, checked
+        r["contact"] = addr
+        n += 1
+        if r.get("verified_status") == "not checked" and checked < 40:      # confirm the role is still open before any email
+            checked += 1
+            from . import verify
+            v = verify.check(r["apply_url"])
+            r["verified_status"], r["experience"] = v["verified_status"], v["experience"] or r.get("experience", "")
+            if not r.get("jd"):
+                r["jd"] = v.get("page_text", "")[:2500]
     for r in need:
         e = known.get(r["company"].strip().lower())
         if e:
-            r["contact"] = e[0]
+            fill(r, e[0])
+    # guessed addresses (published ones always win): capped per day, verified domain with mail servers, never agencies
+    cache = TAB.rows()
+    today = datetime.datetime.utcnow().strftime("%Y-%m-%d")
+    used = sum(1 for c in cache if c.get("guessed_on") == today and c.get("guessed"))
+    blocked = {r["email"].lower() for r in store.SUPPRESS.rows()}
+    by = {c["company"].lower(): c for c in cache if c.get("company")}
+    g = 0
+    for r in sorted(need, key=lambda r: -int(r.get("fit_score") or 0)):
+        if used >= GUESS_PER_DAY:
+            break
+        if r.get("contact") or int(r.get("fit_score") or 0) < GUESS_MIN_SCORE:
+            continue
+        c = by.get(r["company"].strip().lower())
+        if not c or not c.get("domain") or SKIP.search(r["company"]) or str(c.get("emails", "")).strip():
+            continue
+        tried = [x for x in str(c.get("guessed", "")).split(",") if x]
+        if tried and today == c.get("guessed_on"):
+            continue                                                   # one new guess per company per day
+        if tried and tried[-1] not in blocked:
+            r["contact"] = tried[-1]                                   # earlier guess has not bounced: keep using it
             n += 1
-            if r.get("verified_status") == "not checked" and checked < 40:      # confirm the role is still open before any email
-                checked += 1
-                from . import verify
-                v = verify.check(r["apply_url"])
-                r["verified_status"], r["experience"] = v["verified_status"], v["experience"] or r.get("experience", "")
-                if not r.get("jd"):
-                    r["jd"] = v.get("page_text", "")[:2500]
+            continue
+        if len(tried) >= 3 or not has_mx(c["domain"]):
+            continue
+        a = next_guess(c["domain"], tried, blocked)
+        if a:
+            c["guessed"], c["guessed_on"] = ",".join(tried + [a]), today
+            fill(r, a)
+            used += 1
+            g += 1
+    if g:
+        TAB.save_all(cache)
+    print(f"contacts: guessed {g} addresses")
     if n:
         store.ROLES.save_all(rows)
     print(f"contacts: filled {n} roles")
