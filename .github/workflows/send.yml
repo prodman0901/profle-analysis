@@ -1,8 +1,11 @@
 name: send-and-inbox
 on:
   schedule:
-    - cron: "10 * * * *"   # hourly
+    - cron: "10,40 * * * *"   # twice an hour: if GitHub skips one, the other fires (caps make repeats harmless)
   workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
 jobs:
   send:
     runs-on: ubuntu-latest
@@ -32,3 +35,12 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
         run: python -m jobhunt.main send
+      - name: Watchdog (restart anything that missed its run)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+        run: python -m jobhunt.watchdog

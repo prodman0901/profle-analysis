@@ -1,7 +1,7 @@
 name: watchdog
 on:
   schedule:
-    - cron: "20 * * * *"     # hourly
+    - cron: "5,35 * * * *"     # every 30 minutes (GitHub skips some scheduled runs)
   workflow_dispatch:
 concurrency: {group: watchdog, cancel-in-progress: false}
 permissions:

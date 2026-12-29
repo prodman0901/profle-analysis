@@ -1,8 +1,11 @@
 name: contacts
 on:
   schedule:
-    - cron: "40 * * * *"   # hourly: look up more company hiring emails and queue emails for roles that now have a contact
+    - cron: "20,50 * * * *"   # twice an hour (backup for skipped runs): look up hiring emails and queue emails
   workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
 jobs:
   contacts:
     runs-on: ubuntu-latest
@@ -26,3 +29,12 @@ jobs:
           MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}
           PROFILE_MD: ${{ secrets.PROFILE_MD }}
         run: python -m jobhunt.main contacts
+      - name: Watchdog (restart anything that missed its run)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+        run: python -m jobhunt.watchdog
