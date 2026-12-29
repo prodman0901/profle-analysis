@@ -76,11 +76,12 @@ def ats_boards():
                                     j.get("absolute_url"), "", j.get("updated_at")))
             elif kind == "lever":
                 d = requests.get(f"https://api.lever.co/v0/postings/{slug}?mode=json", headers=UA, timeout=20).json()
-                for j in d:
+                for j in (d if isinstance(d, list) else []):          # a missing board answers with a dict, not a list
                     out.append(_job("lever", j.get("text"), slug, (j.get("categories") or {}).get("location"),
                                     j.get("hostedUrl"), j.get("descriptionPlain"), j.get("createdAt")))
             elif kind == "ashby":
-                d = requests.get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", headers=UA, timeout=20).json()
+                r = requests.get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", headers=UA, timeout=20)
+                d = r.json() if r.status_code == 200 else {}
                 for j in d.get("jobs", []):
                     out.append(_job("ashby", j.get("title"), slug, j.get("location"), j.get("jobUrl"),
                                     j.get("descriptionPlain"), j.get("publishedAt")))
