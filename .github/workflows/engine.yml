@@ -1,0 +1,58 @@
+name: engine
+on:
+  schedule:
+    - cron: "17 */2 * * *"   # backup start; if an engine is already running this just queues behind it
+  workflow_dispatch:
+permissions:
+  actions: write
+  contents: read
+concurrency: {group: engine, cancel-in-progress: false}
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt playwright && playwright install --with-deps chromium
+      - name: Run all steps on their own clock for about 5 hours
+        env:
+          DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
+          APPLY_LIVE: ${{ vars.APPLY_LIVE || 'true' }}
+          APPROVAL: ${{ vars.APPROVAL || 'off' }}
+          REPLY_MODE: ${{ vars.REPLY_MODE || 'send' }}
+          FOLLOWUP_DAYS: ${{ vars.FOLLOWUP_DAYS || '1,3,7,14,30,60,90' }}
+          FIRST_EMAILS_PER_DAY: ${{ vars.FIRST_EMAILS_PER_DAY || '100' }}
+          APPLY_MAX_PER_RUN: ${{ vars.APPLY_MAX_PER_RUN || '15' }}
+          CONTACT_LOOKUP_MAX: ${{ vars.CONTACT_LOOKUP_MAX || '120' }}
+          GUESS_PER_DAY: ${{ vars.GUESS_PER_DAY || '15' }}
+          SOURCES: ${{ vars.SOURCES }}
+          APIFY_POST_QUERIES: ${{ vars.APIFY_POST_QUERIES || '8' }}
+          APIFY_MAX_POSTS: ${{ vars.APIFY_MAX_POSTS || '20' }}
+          APIFY_DAILY_USD: ${{ vars.APIFY_DAILY_USD || '1.00' }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          JOOBLE_KEY: ${{ secrets.JOOBLE_KEY }}
+          RSS_FEED_URLS: ${{ secrets.RSS_FEED_URLS }}
+          GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
+          GOOGLE_CSE_ID: ${{ secrets.GOOGLE_CSE_ID }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          RESUME_PDF_B64: ${{ secrets.RESUME_PDF_B64 }}
+          RESUME_JSON: ${{ secrets.RESUME_JSON }}
+          MY_NAME: ${{ secrets.MY_NAME }}
+          MY_PHONE: ${{ secrets.MY_PHONE }}
+          MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}
+          MY_EMAIL: ${{ secrets.SMTP_USER }}
+          PROFILE_MD: ${{ secrets.PROFILE_MD }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_APP_PASSWORD: ${{ secrets.SMTP_APP_PASSWORD }}
+        run: python -m jobhunt.engine
+      - name: Start the next engine (chain)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/engine.yml/dispatches -f ref=main

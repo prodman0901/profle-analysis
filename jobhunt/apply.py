@@ -162,6 +162,8 @@ def run():
     todo = [r for r in sorted(todo, key=lambda r: -int(r.get("fit_score") or 0)) if target(r)][:MAX_PER_RUN]
     if not todo:
         print("apply: nothing to do")
+        from . import runlog
+        runlog.log("apply", "nothing to do")
         return
     from playwright.sync_api import sync_playwright
     now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
@@ -181,4 +183,7 @@ def run():
         store.ROLES.save_all(rows)
     LOG.append(logs)
     ASSIST.append(assist, key="apply_url")
-    print("apply: " + " ".join(f"{k}={v}" for k, v in stats.items()) + f" live={LIVE}")
+    summary = "apply: " + " ".join(f"{k}={v}" for k, v in stats.items()) + f" live={LIVE}"
+    print(summary)
+    from . import runlog
+    runlog.log("apply", summary)

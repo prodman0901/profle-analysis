@@ -1,7 +1,5 @@
 name: send-and-inbox
 on:
-  schedule:
-    - cron: "10,40 * * * *"   # twice an hour: if GitHub skips one, the other fires (caps make repeats harmless)
   workflow_dispatch:
 permissions:
   actions: write

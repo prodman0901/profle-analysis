@@ -1,8 +1,5 @@
 name: auto-apply
 on:
-  schedule:
-    - cron: "50 3,9 * * *"   # after each find run (09:20 and 15:20 IST)
-    - cron: "50 4,10 * * *"  # backup, one hour later
   workflow_dispatch:
 jobs:
   apply:

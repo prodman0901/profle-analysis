@@ -77,10 +77,22 @@ def send_alerts(now):
 
 def recent_failures(now, minutes=75):
     """Any failed run of the main jobs in the last ~hour (one hourly watchdog pass sees each failure once)."""
-    for wf in ("find.yml", "send.yml", "apply.yml"):
+    for wf in ("engine.yml", "find.yml", "send.yml", "apply.yml"):
         for r in runs_since(wf, now - timedelta(minutes=minutes)):
             if r["status"] == "completed" and r["conclusion"] in BAD:
                 alert(f"{wf} run failed ({r['conclusion']}): {r['html_url']}")
+
+
+def ensure_alive(wf, now, window_h=6, min_gap_min=10):
+    """A run of `wf` must be queued or in progress (they live ~5h and chain themselves). Otherwise start one."""
+    runs = runs_since(wf, now - timedelta(hours=window_h))
+    if any(r["status"] in LIVE for r in runs):
+        return f"{wf}: alive"
+    if runs and now - ts(max(r["created_at"] for r in runs)).astimezone(IST) < timedelta(minutes=min_gap_min):
+        return f"{wf}: just ended or started, waiting"
+    r = api(f"actions/workflows/{wf}/dispatches", "POST", {"ref": "main"})
+    alert(f"{wf}: not running, restarted automatically" + (" (restart refused by GitHub)" if r is None else ""))
+    return f"{wf}: NOT RUNNING -> dispatched" + (" (dispatch refused)" if r is None else "")
 
 
 def ensure(wf, since, due_after, now, min_gap_min=20):
@@ -106,12 +118,8 @@ def main():
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     at = lambda h, m=0: day + timedelta(hours=h, minutes=m)
     out = []
-    out.append(ensure("find.yml", at(7, 50), at(8, 40), now))          # morning search (scheduled 08:00 IST)
-    out.append(ensure("find.yml", at(13, 50), at(14, 40), now))        # afternoon search (scheduled 14:00 IST)
-    out.append(ensure("apply.yml", at(9, 15), at(10, 0), now))         # morning auto-apply (scheduled 09:20 IST)
-    out.append(ensure("apply.yml", at(15, 15), at(16, 0), now))        # afternoon auto-apply (scheduled 15:20 IST)
-    if now.weekday() < 5 and 8 <= now.hour < 21 and now >= at(8, 40):  # sending: a run in the last 95 min, weekdays 08:00-21:00 IST
-        out.append(ensure("send.yml", now - timedelta(minutes=95), at(8, 40), now, min_gap_min=15))
+    # the engine (jobhunt/engine.py) owns all scheduling: make sure one is alive, else start one
+    out.append(ensure_alive("engine.yml", now))
     for w in (api("actions/workflows") or {}).get("workflows", []):
         if w["path"].endswith(".yml") and w["state"] in ("active", "disabled_inactivity", "disabled_manually"):
             if w["state"] == "disabled_manually":

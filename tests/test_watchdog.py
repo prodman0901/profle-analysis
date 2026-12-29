@@ -32,3 +32,18 @@ def test_alert_email_lists_lines_only(monkeypatch):
     assert len(sent) == 1 and "restarted automatically" in sent[0].get_content() and sent[0]["To"] == "me@example.com"
     W.ALERTS.clear(); sent.clear(); W.send_alerts(NOW)
     assert not sent
+
+
+def test_engine_due_logic():
+    from jobhunt import engine as E
+    utc = timezone.utc
+    noon = datetime(2026, 1, 5, 6, 30, tzinfo=utc)             # 12:00 IST
+    night = datetime(2026, 1, 5, 20, 30, tzinfo=utc)           # 02:00 IST
+    assert E.due(noon, {}, []) == ["send", "contacts", "find", "apply"]
+    fresh = {"send": noon, "contacts": noon}
+    rows = [{"kind": "find", "run_at_utc": "2026-01-05 05:00"}, {"kind": "apply", "run_at_utc": "2026-01-05 05:10"}]
+    assert E.due(noon + timedelta(minutes=5), fresh, rows) == []
+    assert E.due(noon + timedelta(minutes=25), fresh, rows) == ["send"]
+    assert E.due(night, {}, []) == ["send", "contacts"]         # no find/apply at night
+    old = [{"kind": "find", "run_at_utc": "2026-01-04 20:00"}]
+    assert "find" in E.due(noon, fresh, old)

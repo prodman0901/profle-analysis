@@ -1,7 +1,5 @@
 name: contacts
 on:
-  schedule:
-    - cron: "20,50 * * * *"   # twice an hour (backup for skipped runs): look up hiring emails and queue emails
   workflow_dispatch:
 permissions:
   actions: write
