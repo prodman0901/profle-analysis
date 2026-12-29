@@ -16,7 +16,7 @@ jobs:
       - run: pip install -r requirements.txt playwright && playwright install --with-deps chromium
       - name: Fill and (if APPLY_LIVE=true) submit application forms
         env:
-          APPLY_LIVE: ${{ vars.APPLY_LIVE || 'false' }}
+          APPLY_LIVE: ${{ vars.APPLY_LIVE || 'true' }}
           APPLY_MAX_PER_RUN: ${{ vars.APPLY_MAX_PER_RUN || '15' }}
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}

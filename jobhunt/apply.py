@@ -3,14 +3,14 @@ link found inside a LinkedIn post), open it in a headless browser, fill the stan
 city, experience) and upload the role-tailored resume. It never solves captchas and never guesses answers to screening
 questions: if anything required is left unfilled, or a captcha/login is present, nothing is submitted and the role goes to
 the `assisted_apply` tab for her to finish in one click.
-APPLY_LIVE=true is the master switch. Default false: forms are filled and screenshots-free reports are logged, but nothing is submitted."""
+Live by default; APPLY_LIVE=false pauses it (forms are filled but nothing is submitted)."""
 import datetime
 import os
 import re
 import tempfile
 from . import store
 
-LIVE = (os.getenv("APPLY_LIVE") or "false").lower() == "true"
+LIVE = (os.getenv("APPLY_LIVE") or "true").lower() == "true"     # live by default; set the repo variable APPLY_LIVE=false to pause
 MAX_PER_RUN = int(os.getenv("APPLY_MAX_PER_RUN") or "15")
 MIN_SCORE = int(os.getenv("APPLY_MIN_SCORE") or "55")
 BOARD = re.compile(r"linkedin\.|naukri\.|indeed\.|iimjobs\.|glassdoor\.|shine\.|foundit\.|timesjobs\.|apna\.|instahyre\.|facebook\.|instagram\.|twitter\.|x\.com|t\.co/|youtube\.", re.I)

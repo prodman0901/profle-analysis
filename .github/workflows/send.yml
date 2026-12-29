@@ -16,7 +16,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Scan inbox, then send a few
         env:
-          DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
+          DRY_RUN: ${{ vars.DRY_RUN || 'false' }}
           APPROVAL: ${{ vars.APPROVAL || 'off' }}
           REPLY_MODE: ${{ vars.REPLY_MODE || 'send' }}
           FIRST_EMAILS_PER_DAY: ${{ vars.FIRST_EMAILS_PER_DAY || '50' }}

@@ -18,7 +18,7 @@ DONE = {"bounced", "replied", "opted_out", "failed"}
 
 
 def dry_run():
-    return os.getenv("DRY_RUN", "true").lower() != "false"
+    return (os.getenv("DRY_RUN") or "false").lower() == "true"     # live by default; set the repo variable DRY_RUN=true to pause
 
 
 def approval_required():
