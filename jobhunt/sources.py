@@ -143,23 +143,35 @@ def _include_words():
 
 
 def career_pages():
-    """Best-effort: pull anchor text that looks like a job title from plain-HTML careers pages."""
+    """Best-effort: pull anchor text that looks like a job title from plain-HTML careers pages, in parallel.
+    config/career_pages.txt lines are either `URL` or `Company | URL` (the name feeds the contact finder)."""
     out = []
     try:
         from bs4 import BeautifulSoup
     except Exception:
         return out
-    for url in _lines("career_pages.txt"):
+    inc = _include_words()
+    items = []
+    for line in _lines("career_pages.txt"):
+        name, _, url = line.rpartition("|")
+        items.append((name.strip(), url.strip()))
+
+    def one(item):
+        name, url = item
+        got = []
         try:
-            html = requests.get(url, headers=UA, timeout=20).text
+            html = requests.get(url, headers=UA, timeout=12).text
             for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
                 text = a.get_text(" ", strip=True)
-                if 6 < len(text) < 90 and any(w in text.lower() for w in _include_words()):
-                    href = requests.compat.urljoin(url, a["href"])
-                    out.append(_job("careers", text, "", "", href))
+                if 6 < len(text) < 90 and any(w in text.lower() for w in inc):
+                    got.append(_job("careers", text, name, "", requests.compat.urljoin(url, a["href"])))
         except Exception as e:
             ERR["careers:" + type(e).__name__] += 1
-            continue
+        return got
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as ex:
+        for got in ex.map(one, items):
+            out.extend(got)
     return out
 
 
