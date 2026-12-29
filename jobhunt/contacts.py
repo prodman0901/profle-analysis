@@ -20,7 +20,7 @@ SUFFIX = re.compile(r"\b(pvt|private|ltd|limited|llp|inc|llc|corp|corporation|in
 SKIP = re.compile(r"confidential|undisclosed|consultanc|staffing|recruit|placement|manpower|hr solutions|job|naukri|linkedin", re.I)
 COLS = ["company", "domain", "emails", "checked"]
 TAB = store.Tab("company_contacts", COLS)
-MAX_LOOKUPS = int(os.getenv("CONTACT_LOOKUP_MAX") or "40")
+MAX_LOOKUPS = int(os.getenv("CONTACT_LOOKUP_MAX") or "120")
 
 
 def _get(url, timeout=6):
