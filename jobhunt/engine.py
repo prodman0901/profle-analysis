@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import time
-from . import store
+from . import store, runlog
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 LIFETIME_MIN = int(os.getenv("ENGINE_MINUTES") or "315")
@@ -55,11 +55,24 @@ def run_step(name):
     return ok
 
 
+BEAT_EVERY_MIN = int(os.getenv("HEARTBEAT_MIN") or "30")
+
+
+def beat(msg):
+    """One line saying the engine is alive: a run_log row (visible in the sheet) and a workflow annotation (visible in the run page)."""
+    print(f"::notice title=engine heartbeat::{msg}", flush=True)
+    try:
+        runlog.log("engine", msg)
+    except Exception as e:
+        print(f"engine: heartbeat could not be written ({type(e).__name__})")
+
+
 def main():
     start = time.time()
     end = start + LIFETIME_MIN * 60
-    state, failures = {}, 0
+    state, failures, ran, last_beat = {}, 0, {}, 0.0
     print(f"engine: started, lives {LIFETIME_MIN} min", flush=True)
+    beat(f"started, lives {LIFETIME_MIN} min")
     while time.time() < end:
         now = datetime.datetime.now(datetime.timezone.utc)
         try:
@@ -77,8 +90,15 @@ def main():
             if name in ("send", "contacts"):
                 state[name] = now2
             failures += 0 if ok else 1
+            ran[name] = ran.get(name, 0) + 1
+            if not ok:
+                ran[name + "_failed"] = ran.get(name + "_failed", 0) + 1
+        if time.time() - last_beat >= BEAT_EVERY_MIN * 60:
+            last_beat = time.time()
+            beat(f"alive {int((time.time() - start) / 60)} min; steps run {ran or 'none yet'}; failed {failures}")
         time.sleep(60)
     print(f"engine: finished, {failures} failed step(s)")
+    beat(f"finished after {LIFETIME_MIN} min; steps run {ran}; failed {failures}; next engine starting")
     sys.exit(1 if failures >= 6 else 0)        # a mostly-failing engine shows as a failed run (the watchdog then alerts)
 
 
