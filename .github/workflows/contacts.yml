@@ -1,0 +1,28 @@
+name: contacts
+on:
+  schedule:
+    - cron: "40 * * * *"   # hourly: look up more company hiring emails and queue emails for roles that now have a contact
+  workflow_dispatch:
+jobs:
+  contacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency: {group: sheet, cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Find contacts, queue emails
+        env:
+          CONTACT_LOOKUP_MAX: ${{ vars.CONTACT_LOOKUP_MAX || '120' }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          RESUME_JSON: ${{ secrets.RESUME_JSON }}
+          RESUME_PDF_B64: ${{ secrets.RESUME_PDF_B64 }}
+          MY_NAME: ${{ secrets.MY_NAME }}
+          MY_PHONE: ${{ secrets.MY_PHONE }}
+          MY_LINKEDIN: ${{ secrets.MY_LINKEDIN }}
+          PROFILE_MD: ${{ secrets.PROFILE_MD }}
+        run: python -m jobhunt.main contacts

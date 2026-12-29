@@ -12,7 +12,7 @@ IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 FOLLOWUP_DAYS = [int(x) for x in os.getenv("FOLLOWUP_DAYS", "1,3,7,14,30,60,90").split(",") if x.strip()]
 HOURLY_MAX = int(os.getenv("HOURLY_MAX") or "12")
 DAILY_MAX = int(os.getenv("DAILY_MAX_TOTAL") or "150")      # everything: first emails + follow-ups + check-ins
-FIRST_MAX = int(os.getenv("FIRST_EMAILS_PER_DAY") or "50")   # first emails per day (after warm-up)
+FIRST_MAX = int(os.getenv("FIRST_EMAILS_PER_DAY") or "100")   # first emails per day (after warm-up)
 WINDOW = os.getenv("SEND_WINDOW_IST", "8-21")
 DONE = {"bounced", "replied", "opted_out", "failed"}
 

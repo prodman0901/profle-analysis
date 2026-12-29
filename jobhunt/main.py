@@ -4,7 +4,7 @@ import datetime
 import sys
 from . import sources, roles, verify, store, draft, links, send, inbox, replies, runlog, contacts
 
-VERIFY_TOP = 40
+VERIFY_TOP = int(os.getenv("VERIFY_TOP") or "300")   # job pages opened per run: confirms the role is open and reads any recruiter email on the page
 
 
 def find():
@@ -32,12 +32,16 @@ def find():
     kept.sort(key=lambda j: j["fit_score"], reverse=True)
     now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
     rows = []
+    from concurrent.futures import ThreadPoolExecutor
+    to_check = [j for j in kept[:VERIFY_TOP] if j["source"] not in roles.POST_SOURCES]
+    with ThreadPoolExecutor(8) as ex:
+        checked = dict(zip((j["url"] for j in to_check), ex.map(lambda j: verify.check(j["url"]), to_check)))
     for i, j in enumerate(kept):
         if j["source"] in roles.POST_SOURCES:
             v = {"verified_status": "lead (login wall)", "experience": "", "posted_text": j.get("posted", "")[:40],
                  "contact": j.get("contact", "")}
-        elif i < VERIFY_TOP:
-            v = verify.check(j["url"])
+        elif j["url"] in checked:
+            v = checked[j["url"]]
         else:
             v = {"verified_status": "not checked", "experience": "", "posted_text": "", "contact": ""}
         if v["verified_status"] == "closed":
@@ -68,6 +72,9 @@ if __name__ == "__main__":
         inbox.run()
         replies.run()
         send.run()
+    elif cmd == "contacts":
+        rows_all = contacts.enrich(draft.MIN_SCORE)
+        print(f"contacts: drafts queued={draft.queue(rows_all)}")
     elif cmd == "apply":
         from . import apply
         apply.run()

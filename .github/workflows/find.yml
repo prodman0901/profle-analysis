@@ -7,6 +7,7 @@ jobs:
   find:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    concurrency: {group: sheet, cancel-in-progress: false}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
