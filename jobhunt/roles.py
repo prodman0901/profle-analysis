@@ -62,6 +62,11 @@ def india_ok(location, text=""):
     return True
 
 
+WIDE = ['talent acquisition', 'recruitment', 'training', 'learning and development', 'l&d', 'customer success', 'customer support',
+        'customer service', 'client relationship', 'inside sales', 'operations manager', 'operations team lead', 'operations head',
+        'franchise', 'partner onboarding', 'wealth', 'relationship manager', 'business development manager', 'channel partner']
+
+
 def score(job):
     """0-100 fit score from title, place, travel, industry, experience."""
     title = (job.get("title") or "").lower()
@@ -71,6 +76,10 @@ def score(job):
     for w, pts in [("head", 20), ("cluster", 20), ("zonal", 20), ("regional", 18), ("area", 12), ("branch", 12), ("state", 15), ("territory", 10)]:
         if w in title:
             s = max(s, pts)
+    if any(w in title for w in WIDE):
+        s = max(s, 45)                       # wider roles that reuse her skills: lower base than the insurance leadership roles
+    if "remote" in loc or "remote" in title or "work from home" in text[:600]:
+        s += 15
     if "nagpur" in loc:
         s += 25
     elif any(x in loc for x in ["maharashtra", "madhya pradesh", "chhattisgarh"]):

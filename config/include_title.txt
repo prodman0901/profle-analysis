@@ -16,3 +16,22 @@ territory
 circle head
 state head
 zone
+talent acquisition
+recruitment head
+recruitment manager
+sales training
+learning and development
+l&d
+customer success
+customer support
+customer service
+client relationship
+inside sales
+operations manager
+operations team lead
+operations head
+franchise
+partner onboarding
+wealth
+relationship manager
+business development manager

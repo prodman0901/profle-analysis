@@ -72,7 +72,7 @@ def test_send_rules():
     assert send.due_followup(row, mon)
     row["followups_sent"] = "1"
     assert not send.due_followup(row, mon)
-    assert send.dry_run() and not send.approval_required()
+    assert not send.dry_run() and not send.approval_required()   # live by default
 
 
 def test_internal_notes_never_reach_email(monkeypatch):

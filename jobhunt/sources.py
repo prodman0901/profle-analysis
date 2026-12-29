@@ -37,8 +37,10 @@ def jobspy_search(hours_old=72, results=15):
         ERR["jobspy:import:" + type(e).__name__] += 1
         return out
     sites = ["linkedin", "indeed", "naukri", "glassdoor", "google"]
-    for term in _lines("titles.txt"):
-        for loc in _lines("locations.txt")[:3]:
+    plan = [(t, l) for t in _lines("titles.txt") for l in _lines("locations.txt")[:3]]
+    plan += [(t, l) for t in _lines("titles_wide.txt") for l in ("India", "Remote India")]      # wider roles, India-wide and remote
+    for term, loc in plan:
+        if True:
             try:
                 df = scrape_jobs(site_name=sites, search_term=term, google_search_term=f"{term} jobs in {loc} since yesterday",
                                  location=loc, results_wanted=results, hours_old=hours_old, country_indeed="India",
@@ -82,7 +84,8 @@ def ats_boards():
                 for j in d.get("jobs", []):
                     out.append(_job("ashby", j.get("title"), slug, j.get("location"), j.get("jobUrl"),
                                     j.get("descriptionPlain"), j.get("publishedAt")))
-        except Exception:
+        except Exception as e:
+            ERR[f"ats:{kind}:{type(e).__name__}"] += 1
             continue
     return out
 

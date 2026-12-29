@@ -1,2 +1,38 @@
-# Format: greenhouse:<slug> | lever:<slug> | ashby:<slug>
-# Add boards that exist; unknown slugs are skipped silently.
+# Format: greenhouse:<slug> | lever:<slug> | ashby:<slug>   (startups and scale-ups that hire sales, partnerships, customer success, ops)
+# UNVERIFIED slugs: boards that do not exist are skipped, and failures are counted in the run log (errors=ats:...).
+greenhouse:razorpay
+greenhouse:groww
+greenhouse:phonepe
+greenhouse:meesho
+greenhouse:zeta
+greenhouse:cred
+greenhouse:slice
+greenhouse:browserstack
+greenhouse:freshworks
+greenhouse:postman
+greenhouse:chargebee
+greenhouse:clevertap
+greenhouse:upgrad
+greenhouse:unacademy
+greenhouse:cars24
+greenhouse:ola
+lever:cred
+lever:swiggy
+lever:zomato
+lever:paytm
+lever:policybazaar
+lever:acko
+lever:digit
+lever:navi
+lever:jupiter
+lever:lenskart
+lever:shadowfax
+lever:delhivery
+lever:ecomexpress
+lever:rapido
+lever:urbancompany
+ashby:zepto
+ashby:sarvam
+ashby:ather
+ashby:perfios
+ashby:scaler

@@ -15,3 +15,8 @@ software
 data scientist
 driver
 accountant
+specialist
+representative
+analyst
+coordinator
+support engineer
