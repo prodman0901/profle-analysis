@@ -22,7 +22,7 @@ def test_guess_order_skips_tried_and_blocked():
     assert C.next_guess("acme.com", [], set()) == "careers@acme.com"
     assert C.next_guess("acme.com", ["careers@acme.com"], set()) == "hr@acme.com"
     assert C.next_guess("acme.com", [], {"careers@acme.com"}) == "hr@acme.com"
-    assert C.next_guess("acme.com", ["careers@acme.com", "hr@acme.com", "recruitment@acme.com", "jobs@acme.com"], set()) == ""
+    assert C.next_guess("acme.com", ["careers@acme.com", "hr@acme.com", "recruitment@acme.com", "jobs@acme.com", "talent@acme.com", "hiring@acme.com"], set()) == ""
 
 
 def test_enrich_guesses_with_cap_and_mx(monkeypatch):

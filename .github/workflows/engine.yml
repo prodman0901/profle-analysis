@@ -27,7 +27,7 @@ jobs:
           FIRST_EMAILS_PER_DAY: ${{ vars.FIRST_EMAILS_PER_DAY || '100' }}
           APPLY_MAX_PER_RUN: ${{ vars.APPLY_MAX_PER_RUN || '15' }}
           CONTACT_LOOKUP_MAX: ${{ vars.CONTACT_LOOKUP_MAX || '120' }}
-          GUESS_PER_DAY: ${{ vars.GUESS_PER_DAY || '15' }}
+          GUESS_PER_DAY: ${{ vars.GUESS_PER_DAY || '50' }}
           FIND_EVERY_H: ${{ vars.FIND_EVERY_H || '3.5' }}
           APPLY_EVERY_H: ${{ vars.APPLY_EVERY_H || '7' }}
           SOURCES: ${{ vars.SOURCES }}

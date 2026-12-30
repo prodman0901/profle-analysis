@@ -72,9 +72,9 @@ def _look(name):
         return name, "", []
 
 
-GUESS_LOCALS = ["careers", "hr", "recruitment", "jobs"]     # tried in this order, one new pattern per company after a bounce
-GUESS_PER_DAY = int(os.getenv("GUESS_PER_DAY") or "15")
-GUESS_MIN_SCORE = int(os.getenv("GUESS_MIN_SCORE") or "60")
+GUESS_LOCALS = ["careers", "hr", "recruitment", "jobs", "talent", "hiring"]     # tried in this order, one new pattern per company after a bounce
+GUESS_PER_DAY = int(os.getenv("GUESS_PER_DAY") or "50")
+GUESS_MIN_SCORE = int(os.getenv("GUESS_MIN_SCORE") or "50")
 
 
 def has_mx(domain):
@@ -162,7 +162,7 @@ def enrich(min_score=50):
             r["contact"] = tried[-1]                                   # earlier guess has not bounced: keep using it
             n += 1
             continue
-        if len(tried) >= 3 or not has_mx(c["domain"]):
+        if len(tried) >= len(GUESS_LOCALS) or not has_mx(c["domain"]):
             continue
         a = next_guess(c["domain"], tried, blocked)
         if a:
