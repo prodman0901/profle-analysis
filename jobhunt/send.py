@@ -137,6 +137,16 @@ def run():
         elif due_checkin(r, now):
             todo.append(("checkin", r))
     todo = todo[:max(budget, 0)]
+    if os.getenv("SMTP_PROBE", "true").lower() != "false":
+        seen, keep = {}, []
+        for kind, r in todo:                                    # published addresses: 'risky' still goes out, 'invalid' never does
+            v = seen.setdefault(r["to_email"].lower(), emailcheck.probe(r["to_email"]))
+            if v == "invalid":
+                r["status"] = "invalid_email"
+            else:
+                keep.append((kind, r))
+        print("send: mailbox check " + ", ".join(f"{k}={list(seen.values()).count(k)}" for k in ("valid", "risky", "invalid")))
+        todo = keep
     dropped = sum(1 for r in rows if r["status"] in ("invalid_email", "guessed_address"))
     if dropped and not dry_run():
         store.SENT.save_all(rows)                                  # remember the rejected rows even when nothing is sent

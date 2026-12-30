@@ -30,3 +30,35 @@ def test_send_blocks_invalid_and_guessed(monkeypatch):
     S.run()
     assert [r["status"] for r in rows] == ["invalid_email", "guessed_address", "invalid_email"]
     assert "rows" in saved
+
+
+class FakeSMTP:
+    plan = {}
+
+    def __init__(self, host, port, timeout=10):
+        pass
+
+    def ehlo_or_helo_if_needed(self): pass
+    def mail(self, s): return 250, b"ok"
+    def rset(self): return 250, b"ok"
+    def quit(self): pass
+
+    def rcpt(self, a):
+        local = a.split("@")[0]
+        return FakeSMTP.plan.get(local) or FakeSMTP.plan["*"]
+
+
+def test_probe(monkeypatch):
+    monkeypatch.setattr(E.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(E, "_mx_hosts", lambda d: ["mx." + d])
+    E._probe_cache.clear()
+    FakeSMTP.plan = {"hr": (250, b"ok"), "*": (550, b"5.1.1 user unknown")}
+    assert E.probe("hr@acme.com") == "valid"                    # real accepted, made-up refused
+    FakeSMTP.plan = {"*": (250, b"ok")}
+    assert E.probe("hr@catchall.com") == "risky"                # accepts everything
+    FakeSMTP.plan = {"*": (550, b"5.1.1 The email account does not exist")}
+    assert E.probe("hr@dead.com") == "invalid"
+    FakeSMTP.plan = {"*": (550, b"5.7.1 blocked by policy")}
+    assert E.probe("hr@policy.com") == "risky"                  # refusal not about the mailbox: do not drop
+    FakeSMTP.plan = {"*": (451, b"try later")}
+    assert E.probe("hr@later.com") == "risky"
