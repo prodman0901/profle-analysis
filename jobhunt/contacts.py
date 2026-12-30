@@ -72,26 +72,14 @@ def _look(name):
         return name, "", []
 
 
-GUESS_LOCALS = ["careers", "hr", "recruitment", "jobs", "talent", "hiring"]     # tried in this order, one new pattern per company after a bounce
-GUESS_PER_DAY = int(os.getenv("GUESS_PER_DAY") or "50")
-GUESS_MIN_SCORE = int(os.getenv("GUESS_MIN_SCORE") or "50")
-
-
-def has_mx(domain):
-    try:
-        import dns.resolver
-        return bool(list(dns.resolver.resolve(domain, "MX", lifetime=6)))
-    except Exception:
-        return False
-
-
-def next_guess(domain, tried, blocked):
-    """Next untried hiring pattern at this domain that has not bounced/opted out, or ''."""
-    for loc in GUESS_LOCALS:
-        a = f"{loc}@{domain}"
-        if a not in tried and a not in blocked:
-            return a
-    return ""
+def guessed_set():
+    """Addresses an earlier version guessed (careers@ etc). They are never used any more."""
+    out = set()
+    for c in TAB.rows():
+        for x in str(c.get("guessed", "")).split(","):
+            if x.strip():
+                out.add(x.strip().lower())
+    return out
 
 
 def lookup(names):
@@ -140,39 +128,6 @@ def enrich(min_score=50):
         e = known.get(r["company"].strip().lower())
         if e:
             fill(r, e[0])
-    # guessed addresses (published ones always win): capped per day, verified domain with mail servers, never agencies
-    cache = TAB.rows()
-    today = datetime.datetime.utcnow().strftime("%Y-%m-%d")
-    used = sum(1 for c in cache if c.get("guessed_on") == today and c.get("guessed"))
-    blocked = {r["email"].lower() for r in store.SUPPRESS.rows()}
-    by = {c["company"].lower(): c for c in cache if c.get("company")}
-    g = 0
-    for r in sorted(need, key=lambda r: -int(r.get("fit_score") or 0)):
-        if used >= GUESS_PER_DAY:
-            break
-        if r.get("contact") or int(r.get("fit_score") or 0) < GUESS_MIN_SCORE:
-            continue
-        c = by.get(r["company"].strip().lower())
-        if not c or not c.get("domain") or SKIP.search(r["company"]) or str(c.get("emails", "")).strip():
-            continue
-        tried = [x for x in str(c.get("guessed", "")).split(",") if x]
-        if tried and today == c.get("guessed_on"):
-            continue                                                   # one new guess per company per day
-        if tried and tried[-1] not in blocked:
-            r["contact"] = tried[-1]                                   # earlier guess has not bounced: keep using it
-            n += 1
-            continue
-        if len(tried) >= len(GUESS_LOCALS) or not has_mx(c["domain"]):
-            continue
-        a = next_guess(c["domain"], tried, blocked)
-        if a:
-            c["guessed"], c["guessed_on"] = ",".join(tried + [a]), today
-            fill(r, a)
-            used += 1
-            g += 1
-    if g:
-        TAB.save_all(cache)
-    print(f"contacts: guessed {g} addresses")
     if n:
         store.ROLES.save_all(rows)
     print(f"contacts: filled {n} roles")

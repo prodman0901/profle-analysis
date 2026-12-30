@@ -14,7 +14,7 @@ HOURLY_MAX = int(os.getenv("HOURLY_MAX") or "12")
 DAILY_MAX = int(os.getenv("DAILY_MAX_TOTAL") or "150")      # everything: first emails + follow-ups + check-ins
 FIRST_MAX = int(os.getenv("FIRST_EMAILS_PER_DAY") or "100")   # first emails per day (after warm-up)
 WINDOW = os.getenv("SEND_WINDOW_IST", "8-21")
-DONE = {"bounced", "replied", "opted_out", "failed"}
+DONE = {"bounced", "replied", "opted_out", "failed", "invalid_email", "guessed_address"}
 
 
 def dry_run():
@@ -115,10 +115,18 @@ def run():
     budget = min(HOURLY_MAX - last_hour, DAILY_MAX - last_day)
     firsts_left = first_cap - first_day
     todo = []
+    from . import contacts, emailcheck
+    guessed = contacts.guessed_set()
     for r in rows:
         if r["to_email"].lower() in suppressed or r["status"] in DONE:
             continue
+        if r["to_email"].strip().lower() in guessed:              # guessed addresses are never used
+            r["status"] = "guessed_address"
+            continue
         if not has_phone(r.get("body", "")):
+            continue
+        if (r["status"] == "queued" or due_followup(r, now) or due_checkin(r, now)) and not emailcheck.check(r["to_email"])[0]:
+            r["status"] = "invalid_email"
             continue
         if r["status"] == "queued" and (not approval_required() or str(r.get("approved", "")).lower() == "yes"):
             if firsts_left > 0:
@@ -129,6 +137,11 @@ def run():
         elif due_checkin(r, now):
             todo.append(("checkin", r))
     todo = todo[:max(budget, 0)]
+    dropped = sum(1 for r in rows if r["status"] in ("invalid_email", "guessed_address"))
+    if dropped and not dry_run():
+        store.SENT.save_all(rows)                                  # remember the rejected rows even when nothing is sent
+    if dropped:
+        print(f"send: {dropped} queued/followup rows blocked (invalid or guessed address)")
     if dry_run():
         print(f"DRY_RUN: would send {len(todo)} (budget {budget})")
         return

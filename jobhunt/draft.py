@@ -105,13 +105,15 @@ def build(job, prof, first="", post_text=""):
 
 
 def queue(roles_rows):
+    from . import contacts, emailcheck
     prof = profile.load()
+    guessed = contacts.guessed_set()
     suppressed = {r["email"].lower() for r in store.SUPPRESS.rows()}
     sent = {r["to_email"].lower() for r in store.SENT.rows()}
     new = []
     for r in roles_rows:
         c = (r.get("contact") or "").split(";")[0].strip().lower()
-        if not c or c in suppressed or c in sent:
+        if not c or c in suppressed or c in sent or c in guessed or not emailcheck.check(c)[0]:
             continue
         if r.get("verified_status") not in ("open", "unknown", "lead (login wall)") or int(r.get("fit_score") or 0) < MIN_SCORE:
             continue
